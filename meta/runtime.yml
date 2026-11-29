@@ -563,6 +563,8 @@ action_groups:
     - ntnx_domain_manager_protection_plan_v2
     - ntnx_domain_manager_protection_plans_info_v2
     - ntnx_failover_domain_manager_v2
+    - ntnx_connected_domain_managers_info_v2
+    - ntnx_domain_manager_size_config_info_v2
     - ntnx_infra_domain_v2
     - ntnx_infra_domains_info_v2
     - ntnx_smtp_server_v2
