@@ -39,7 +39,8 @@ options:
         required: true
     network_spec:
         description:
-            - Network details to be used during failover.
+            - Network details which will be used while failover of domain manager.
+            - If not provided then network details provided at the time of protection will be used.
         type: dict
         required: false
         suboptions:
@@ -83,14 +84,15 @@ options:
                                 required: false
             network_ext_id:
                 description:
-                    - The network external identifier to be used for failover.
+                    - The network external identifier to which Domain Manager (Prism Central) is to be deployed or is already configured.
                 type: str
-                required: false
+                required: true
             default_gateway:
                 description:
-                    - Default gateway for failover network.
+                    - Domain manager (Prism Central) Default Gateway in which the domain manager (Prism Central)
+                      has to be deployed or is already configured.
                 type: dict
-                required: false
+                required: true
                 suboptions:
                     ipv4:
                         description:
@@ -137,9 +139,10 @@ options:
                                 required: true
             subnet_mask:
                 description:
-                    - Subnet mask for failover network.
+                    - Subnet mask of the network to which Domain Manager (Prism Central) is to be deployed
+                      or is already configured.
                 type: dict
-                required: false
+                required: true
                 suboptions:
                     ipv4:
                         description:
@@ -267,45 +270,6 @@ options:
                                             - Prefix length.
                                         type: int
                                         required: false
-            ip_addresses:
-                description:
-                    - List of IP addresses for failover network.
-                type: list
-                elements: dict
-                required: false
-                suboptions:
-                    ipv4:
-                        description:
-                            - IPv4 address.
-                        type: dict
-                        required: false
-                        suboptions:
-                            value:
-                                description:
-                                    - The IPv4 address value.
-                                type: str
-                                required: true
-                            prefix_length:
-                                description:
-                                    - Prefix length.
-                                type: int
-                                required: false
-                    ipv6:
-                        description:
-                            - IPv6 address.
-                        type: dict
-                        required: false
-                        suboptions:
-                            value:
-                                description:
-                                    - The IPv6 address value.
-                                type: str
-                                required: true
-                            prefix_length:
-                                description:
-                                    - Prefix length.
-                                type: int
-                                required: false
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
     - nutanix.ncp.ntnx_operations_v2
@@ -318,32 +282,35 @@ author:
 
 EXAMPLES = r"""
 - name: Failover domain manager
-  hosts: localhost
-  gather_facts: false
-  module_defaults:
-    group/nutanix.ncp.ntnx:
-      nutanix_host: "{{ ip }}"
-      nutanix_username: "{{ username }}"
-      nutanix_password: "{{ password }}"
-      validate_certs: false
-  tasks:
-    - name: Failover domain manager
-      nutanix.ncp.ntnx_failover_domain_manager_v2:
-        ext_id: "11111111-1111-1111-1111-111111111111"
-        failover_type: "UNPLANNED"
-        network_spec:
-          network_ext_id: "00000000-0000-0000-0000-000000000003"
-          external_address:
+  nutanix.ncp.ntnx_failover_domain_manager_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    ext_id: "11111111-1111-1111-1111-111111111111"
+    failover_type: "UNPLANNED"
+    network_spec:
+      network_ext_id: "00000000-0000-0000-0000-000000000003"
+      external_address:
+        ipv4:
+          value: "10.0.0.20"
+      default_gateway:
+        ipv4:
+          value: "10.0.0.1"
+      subnet_mask:
+        ipv4:
+          value: "255.255.255.0"
+      ip_ranges:
+        - begin:
+          end:
             ipv4:
               value: "10.0.0.20"
-          default_gateway:
+        - begin:
+          end:
             ipv4:
-              value: "10.0.0.1"
-          subnet_mask:
-            ipv4:
-              value: "255.255.255.0"
-      register: result
-      ignore_errors: true
+              value: "10.0.0.30"
+  register: result
+  ignore_errors: true
 """
 
 RETURN = r"""
@@ -357,11 +324,7 @@ response:
   type: dict
   sample:
     {
-        "completed_time": "2025-01-29T07:35:54.109510+00:00",
-        "created_time": "2025-01-29T07:35:49.556281+00:00",
         "ext_id": "ZXJnb24=:5f63a855-6b6e-4aca-4efb-159a35ce0e52",
-        "operation": "FailoverDomainManager",
-        "status": "SUCCEEDED"
     }
 
 task_ext_id:
@@ -511,7 +474,7 @@ def get_module_spec():
     return module_args
 
 
-def run_action(module, result, api_instance):
+def failover_domain_manager(module, result, api_instance):
     validate_required_params(module, ["failover_type"])
     ext_id = module.params.get("ext_id")
     result["ext_id"] = ext_id
@@ -558,7 +521,7 @@ def run_module():
     remove_param_with_none_value(module.params)
     result = {"changed": False, "failed": False, "response": None}
     api_instance = get_domain_manager_protection_plan_api_instance(module)
-    run_action(module, result, api_instance)
+    failover_domain_manager(module, result, api_instance)
     module.exit_json(**result)
 
 

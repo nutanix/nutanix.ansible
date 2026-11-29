@@ -42,7 +42,7 @@ options:
               provided then it will create a new protection plan.
             - If C(state) is set to C(present) and C(ext_id) is provided
               then it will update the protection plan.
-            - If C(state) is absent, it will delete the protection plan.
+            - If C(state) is absent and C(ext_id) is provided, it will delete the protection plan.
         type: str
         choices: ['present', 'absent']
         default: present
@@ -51,6 +51,13 @@ options:
             - The external ID of the domain manager protection plan.
             - Required for update and delete operations.
         type: str
+        required: false
+    dryrun:
+        description:
+            - A URL query parameter that allows long running operations to execute in a dry-run mode providing ability
+              to identify trouble spots and system failures without performing the actual operation.
+            - The operation runs in dry-run mode only if the provided value is true.
+        type: bool
         required: false
     domain_manager_ext_id:
         description:
@@ -76,146 +83,6 @@ options:
                             - Cluster External ID of a remote cluster.
                         type: str
                         required: true
-                    name:
-                        description:
-                            - Name of the cluster.
-                        type: str
-                        required: false
-    remote_site:
-        description:
-            - Remote site details.
-        type: dict
-        required: false
-        suboptions:
-            remote_cluster:
-                description:
-                    - Details of the remote cluster such as name and address.
-                type: dict
-                required: false
-                suboptions:
-                    name:
-                        description:
-                            - Cluster name of a remote cluster.
-                        type: str
-                        required: false
-                    external_address:
-                        description:
-                            - External address of the cluster.
-                        type: dict
-                        required: false
-                        suboptions:
-                            ipv4:
-                                description:
-                                    - IPv4 address.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - The IPv4 address value.
-                                        type: str
-                                        required: true
-                                    prefix_length:
-                                        description:
-                                            - Prefix length.
-                                        type: int
-                                        required: false
-                            ipv6:
-                                description:
-                                    - IPv6 address.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - The IPv6 address value.
-                                        type: str
-                                        required: true
-                                    prefix_length:
-                                        description:
-                                            - Prefix length.
-                                        type: int
-                                        required: false
-                            fqdn:
-                                description:
-                                    - Fully qualified domain name.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - FQDN value.
-                                        type: str
-                                        required: true
-                    node_ip_addresses:
-                        description:
-                            - Node IP addresses of a registered cluster.
-                        type: list
-                        elements: dict
-                        required: false
-                        suboptions:
-                            ipv4:
-                                description:
-                                    - IPv4 address.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - The IPv4 address value.
-                                        type: str
-                                        required: true
-                                    prefix_length:
-                                        description:
-                                            - Prefix length.
-                                        type: int
-                                        required: false
-                            ipv6:
-                                description:
-                                    - IPv6 address.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - The IPv6 address value.
-                                        type: str
-                                        required: true
-                                    prefix_length:
-                                        description:
-                                            - Prefix length.
-                                        type: int
-                                        required: false
-                            fqdn:
-                                description:
-                                    - Fully qualified domain name.
-                                type: dict
-                                required: false
-                                suboptions:
-                                    value:
-                                        description:
-                                            - FQDN value.
-                                        type: str
-                                        required: true
-                    cluster_type:
-                        description:
-                            - Type of cluster.
-                        type: str
-                        choices:
-                            - DOMAIN_MANAGER
-                            - AOS
-                            - WITNESS_SERVICE
-                        required: false
-                    cluster_version:
-                        description:
-                            - Version of the cluster.
-                        type: str
-                        required: false
-                    port:
-                        description:
-                            - Port of the cluster exposed externally.
-                        type: int
-                        required: false
     failover_network_details:
         description:
             - Network details which will be used while failover of Prism
@@ -263,14 +130,15 @@ options:
                                 required: false
             network_ext_id:
                 description:
-                    - The network external identifier to be used for failover.
+                    - The network external identifier to which Domain Manager (Prism Central) is to be deployed or is already configured.
                 type: str
-                required: false
+                required: true
             default_gateway:
                 description:
-                    - Default gateway for failover network.
+                    - Domain manager (Prism Central) Default Gateway in which the domain manager (Prism Central)
+                      has to be deployed or is already configured.
                 type: dict
-                required: false
+                required: true
                 suboptions:
                     ipv4:
                         description:
@@ -317,9 +185,10 @@ options:
                                 required: true
             subnet_mask:
                 description:
-                    - Subnet mask for failover network.
+                    - Subnet mask of the network to which Domain Manager (Prism Central) is to be deployed
+                      or is already configured.
                 type: dict
-                required: false
+                required: true
                 suboptions:
                     ipv4:
                         description:
@@ -447,45 +316,6 @@ options:
                                             - Prefix length.
                                         type: int
                                         required: false
-            ip_addresses:
-                description:
-                    - List of IP addresses for failover network.
-                type: list
-                elements: dict
-                required: false
-                suboptions:
-                    ipv4:
-                        description:
-                            - IPv4 address.
-                        type: dict
-                        required: false
-                        suboptions:
-                            value:
-                                description:
-                                    - The IPv4 address value.
-                                type: str
-                                required: true
-                            prefix_length:
-                                description:
-                                    - Prefix length.
-                                type: int
-                                required: false
-                    ipv6:
-                        description:
-                            - IPv6 address.
-                        type: dict
-                        required: false
-                        suboptions:
-                            value:
-                                description:
-                                    - The IPv6 address value.
-                                type: str
-                                required: true
-                            prefix_length:
-                                description:
-                                    - Prefix length.
-                                type: int
-                                required: false
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
     - nutanix.ncp.ntnx_operations_v2
@@ -497,75 +327,153 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Manage domain manager protection plan
-  hosts: localhost
-  gather_facts: false
-  module_defaults:
-    group/nutanix.ncp.ntnx:
-      nutanix_host: "{{ ip }}"
-      nutanix_username: "{{ username }}"
-      nutanix_password: "{{ password }}"
-      validate_certs: false
-  tasks:
-    - name: Create domain manager protection plan
-      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
-        state: present
-        domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
-        remote_location:
-          cluster_reference:
-            ext_id: "00000000-0000-0000-0000-000000000002"
-            name: "remote-cluster"
-        remote_site:
-          remote_cluster:
-            name: "remote-pc-cluster"
-            external_address:
-              ipv4:
-                value: "10.0.0.10"
-            cluster_type: "AOS"
-            port: 9440
-        failover_network_details:
-          network_ext_id: "00000000-0000-0000-0000-000000000003"
-          default_gateway:
-            ipv4:
-              value: "10.0.0.1"
-          subnet_mask:
-            ipv4:
-              value: "255.255.255.0"
-      register: result
-      ignore_errors: true
 
-    - name: Update domain manager protection plan
-      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
-        state: present
-        ext_id: "11111111-1111-1111-1111-111111111111"
-        domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
-        remote_location:
-          cluster_reference:
-            ext_id: "00000000-0000-0000-0000-000000000002"
-        remote_site:
-          remote_cluster:
-            name: "remote-pc-cluster-updated"
-            external_address:
-              ipv4:
-                value: "10.0.0.11"
-            cluster_type: "AOS"
-        failover_network_details:
-          network_ext_id: "00000000-0000-0000-0000-000000000003"
-          default_gateway:
+- name: Create domain manager protection plan in dry-run mode
+  ntnx_domain_manager_protection_plan_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    dryrun: true
+    domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
+    remote_location:
+      cluster_reference:
+        ext_id: "00000000-0000-0000-0000-000000000002"
+    failover_network_details:
+      network_ext_id: "00000000-0000-0000-0000-000000000003"
+      external_address:
+        ipv4:
+          value: "10.0.0.10"
+      default_gateway:
+        ipv4:
+          value: "10.0.0.10"
+      subnet_mask:
+        ipv4:
+          value: "255.255.255.0"
+      ip_ranges:
+        - begin:
+          end:
             ipv4:
-              value: "10.0.0.1"
-          subnet_mask:
+              value: "10.0.0.20"
+        - begin:
+          end:
             ipv4:
-              value: "255.255.255.0"
-      register: result
-      ignore_errors: true
+              value: "10.0.0.30"
+  register: result
 
-    - name: Delete domain manager protection plan
-      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
-        state: absent
-        ext_id: "11111111-1111-1111-1111-111111111111"
-      register: result
-      ignore_errors: true
+- name: Create domain manager protection plan
+  ntnx_domain_manager_protection_plan_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
+    remote_location:
+      cluster_reference:
+        ext_id: "00000000-0000-0000-0000-000000000002"
+    failover_network_details:
+      network_ext_id: "00000000-0000-0000-0000-000000000003"
+      external_address:
+        ipv4:
+          value: "10.0.0.10"
+      default_gateway:
+        ipv4:
+          value: "10.0.0.10"
+      subnet_mask:
+        ipv4:
+          value: "255.255.255.0"
+      ip_ranges:
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.20"
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.30"
+  register: result
+
+- name: Update domain manager protection plan in dry-run mode
+  ntnx_domain_manager_protection_plan_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    dryrun: true
+    ext_id: "00000000-0000-0000-0000-000000000004"
+    domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
+    remote_location:
+      cluster_reference:
+        ext_id: "00000000-0000-0000-0000-000000000002"
+    failover_network_details:
+      network_ext_id: "00000000-0000-0000-0000-000000000003"
+      external_address:
+        ipv4:
+          value: "10.0.0.10"
+      default_gateway:
+        ipv4:
+          value: "10.0.0.10"
+      subnet_mask:
+        ipv4:
+          value: "255.255.255.0"
+      ip_ranges:
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.20"
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.30"
+  register: result
+
+- name: Update domain manager protection plan
+  ntnx_domain_manager_protection_plan_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    ext_id: "00000000-0000-0000-0000-000000000004"
+    domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
+    remote_location:
+      cluster_reference:
+        ext_id: "00000000-0000-0000-0000-000000000002"
+    failover_network_details:
+      network_ext_id: "00000000-0000-0000-0000-000000000003"
+      external_address:
+        ipv4:
+          value: "10.0.0.10"
+      default_gateway:
+        ipv4:
+          value: "10.0.0.10"
+      subnet_mask:
+        ipv4:
+          value: "255.255.255.0"
+      ip_ranges:
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.20"
+        - begin:
+          end:
+            ipv4:
+              value: "10.0.0.30"
+  register: result
+
+- name: Delete domain manager protection plan
+  ntnx_domain_manager_protection_plan_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: absent
+    ext_id: "00000000-0000-0000-0000-000000000004"
+  register: result
+
 """
 
 RETURN = r"""
@@ -672,6 +580,7 @@ from ..module_utils.v4.utils import (  # noqa: E402
     strip_internal_attributes,
     validate_required_params,
 )
+from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 
 SDK_IMP_ERROR = None
 try:
@@ -731,36 +640,6 @@ def get_module_spec():
         ),
     )
 
-    remote_cluster_spec = dict(
-        name=dict(type="str"),
-        external_address=dict(
-            type="dict",
-            options=ip_address_or_fqdn_spec,
-            obj=prism_sdk.IPAddressOrFQDN,
-        ),
-        node_ip_addresses=dict(
-            type="list",
-            elements="dict",
-            options=ip_address_or_fqdn_spec,
-            obj=prism_sdk.IPAddressOrFQDN,
-        ),
-        cluster_type=dict(
-            type="str",
-            choices=["DOMAIN_MANAGER", "AOS", "WITNESS_SERVICE"],
-            obj=prism_sdk.ClusterType,
-        ),
-        cluster_version=dict(type="str"),
-        port=dict(type="int"),
-    )
-
-    remote_site_spec = dict(
-        remote_cluster=dict(
-            type="dict",
-            options=remote_cluster_spec,
-            obj=prism_sdk.RemoteCluster,
-        ),
-    )
-
     failover_network_details_spec = dict(
         external_address=dict(
             type="dict", options=ip_address_spec, obj=prism_sdk.IPAddress
@@ -800,24 +679,18 @@ def get_module_spec():
                 "cluster_reference": prism_sdk.ClusterReference,
             },
         ),
-        remote_site=dict(
-            type="dict",
-            options=remote_site_spec,
-            obj={"remote_cluster": prism_sdk.RemoteCluster},
-        ),
         failover_network_details=dict(
             type="dict",
             options=failover_network_details_spec,
             obj=prism_sdk.FailoverNetworkDetails,
         ),
+        dryrun=dict(type="bool"),
     )
     return module_args
 
 
 def create_domain_manager_protection_plan(module, result, api_instance):
-    validate_required_params(
-        module, ["domain_manager_ext_id", "remote_location", "remote_site"]
-    )
+    validate_required_params(module, ["domain_manager_ext_id", "remote_location"])
     sg = SpecGenerator(module)
     default_spec = prism_sdk.DomainManagerProtectionPlan()
     spec, err = sg.generate_spec(obj=default_spec)
@@ -831,9 +704,14 @@ def create_domain_manager_protection_plan(module, result, api_instance):
         result["response"] = strip_internal_attributes(spec.to_dict())
         return
 
+    kwargs = {}
+    dryrun = module.params.get("dryrun")
+    if dryrun is not None:
+        kwargs["_dryrun"] = dryrun
+
     resp = None
     try:
-        resp = api_instance.create_domain_manager_protection_plan(body=spec)
+        resp = api_instance.create_domain_manager_protection_plan(body=spec, **kwargs)
     except Exception as e:
         raise_api_exception(
             module=module,
@@ -844,9 +722,11 @@ def create_domain_manager_protection_plan(module, result, api_instance):
     result["task_ext_id"] = task_ext_id
     result["response"] = strip_internal_attributes(resp.data.to_dict())
     if task_ext_id and module.params.get("wait"):
-        resp = wait_for_completion(module, task_ext_id)
-        result["response"] = strip_internal_attributes(resp.to_dict())
-        ext_id = get_entity_ext_id_from_task(resp)
+        task_status = wait_for_completion(module, task_ext_id)
+        result["response"] = strip_internal_attributes(task_status.to_dict())
+        ext_id = get_entity_ext_id_from_task(
+            task_status, rel=TASK_CONSTANTS.RelEntityType.DOMAIN_MANAGER_PROTECTION_PLAN
+        )
         if ext_id:
             result["ext_id"] = ext_id
             resp = get_domain_manager_protection_plan(module, api_instance, ext_id)
@@ -878,6 +758,9 @@ def update_domain_manager_protection_plan(module, result, api_instance):
             "Unable to fetch etag for updating domain manager protection plan", **result
         )
     kwargs = {"if_match": etag}
+    dryrun = module.params.get("dryrun")
+    if dryrun is not None:
+        kwargs["_dryrun"] = dryrun
     sg = SpecGenerator(module)
     update_spec, err = sg.generate_spec(obj=deepcopy(old_spec))
     if err:

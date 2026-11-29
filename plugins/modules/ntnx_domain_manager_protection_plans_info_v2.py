@@ -27,12 +27,10 @@ notes:
       the user performing the operation.
     - >-
       B(Get domain manager protection plan by ext_id) -
-      Required Roles: Super Admin, Prism Admin, Domain Manager Viewer,
-      Domain Manager Admin
+      Required Roles: Domain Manager Admin, Domain Manager Viewer, Prism Admin, Prism Viewer, Super Admin
     - >-
       B(List domain manager protection plans) -
-      Required Roles: Super Admin, Prism Admin, Domain Manager Viewer,
-      Domain Manager Admin
+      Required Roles: Domain Manager Admin, Domain Manager Viewer, Prism Admin, Prism Viewer, Super Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=prism)"
 options:
     ext_id:
@@ -51,44 +49,54 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Fetch domain manager protection plans info
-  hosts: localhost
-  gather_facts: false
-  module_defaults:
-    group/nutanix.ncp.ntnx:
-      nutanix_host: "{{ ip }}"
-      nutanix_username: "{{ username }}"
-      nutanix_password: "{{ password }}"
-      validate_certs: false
-  tasks:
-    - name: Get domain manager protection plan using ext_id
-      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
-        ext_id: "11111111-1111-1111-1111-111111111111"
-      register: result
-      ignore_errors: true
+- name: Get domain manager protection plan using ext_id
+  nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    ext_id: "11111111-1111-1111-1111-111111111111"
+  register: result
+  ignore_errors: true
 
-    - name: List all domain manager protection plans
-      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
-      register: result
-      ignore_errors: true
+- name: List all domain manager protection plans
+  nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+  register: result
+  ignore_errors: true
 
-    - name: List domain manager protection plans with filter
-      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
-        filter: "domainManagerExtId eq '00000000-0000-0000-0000-000000000001'"
-      register: result
-      ignore_errors: true
+- name: List domain manager protection plans with filter
+  nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    filter: "domainManagerExtId eq '00000000-0000-0000-0000-000000000001'"
+  register: result
+  ignore_errors: true
 
-    - name: List domain manager protection plans with limit
-      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
-        limit: 1
-      register: result
-      ignore_errors: true
+- name: List domain manager protection plans with limit
+  nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    limit: 1
+  register: result
+  ignore_errors: true
 
-    - name: List all domain manager protection plans with fetch_all
-      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
-        fetch_all: true
-      register: result
-      ignore_errors: true
+- name: List all domain manager protection plans with fetch_all
+  nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    fetch_all: true
+  register: result
+  ignore_errors: true
 """
 
 RETURN = r"""
