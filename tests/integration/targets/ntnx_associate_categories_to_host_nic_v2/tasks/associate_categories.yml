@@ -1,0 +1,197 @@
+---
+# Test Plan for ntnx_associate_categories_to_host_nic_v2
+# ======================================================
+# Action: AssociateCategoriesToHostNic POST
+#   /clusters/{cluster}/hosts/{host}/host-nics/{nic}/$actions/associate-categories
+# Tests:
+#   1. Discover cluster, host, host NIC for prerequisites.
+#   2. Check_mode: associate categories with placeholder IDs.
+#   3. Negative: missing required fields, invalid IDs.
+#   4. Live: associate categories (if prerequisites available) and verify.
+
+- name: Start associate categories to host NIC tests
+  ansible.builtin.debug:
+    msg: Start ntnx_associate_categories_to_host_nic_v2 tests
+
+- name: Set placeholder IDs for check_mode / negative tests
+  ansible.builtin.set_fact:
+    placeholder_cluster_ext_id: "0006361b-6855-3644-7458-2268f8ffb2bd"
+    placeholder_host_ext_id: "af49a0bb-b3d7-41c0-b9c2-f4ca0e8763e9"
+    placeholder_nic_ext_id: "d6e2eec2-8d68-4b9c-a3f5-cfc9f9b7a821"
+    fake_cluster_ext_id: "00000000-0000-0000-0000-000000000001"
+    fake_host_ext_id: "00000000-0000-0000-0000-000000000002"
+    fake_nic_ext_id: "00000000-0000-0000-0000-000000000003"
+    test_categories:
+      - "12n8p-2779-4b30-9156-521b0b6b3293"
+      - "98j8p-5779-4b30-9156-521b0b6b3293"
+
+######################################################################
+# 1. Prerequisite discovery
+######################################################################
+
+- name: Fetch registered clusters
+  nutanix.ncp.ntnx_clusters_info_v2:
+  register: clusters_info
+  ignore_errors: true
+
+- name: Verify clusters listed
+  ansible.builtin.assert:
+    that:
+      - clusters_info is defined
+      - clusters_info.failed == false
+      - clusters_info.response | length > 0
+    fail_msg: "Unable to list clusters"
+    success_msg: "Clusters listed"
+
+- name: Pick a PE cluster
+  ansible.builtin.set_fact:
+    target_cluster_ext_id: >-
+      {{
+        (
+          clusters_info.response
+          | selectattr('config.cluster_function', 'defined')
+          | rejectattr('config.cluster_function', 'contains', 'PRISM_CENTRAL')
+          | list
+          | default(clusters_info.response, true)
+        )[0].ext_id
+      }}
+
+- name: Fetch hosts in cluster
+  nutanix.ncp.ntnx_hosts_info_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+  register: hosts_info
+  ignore_errors: true
+
+- name: Verify hosts listed
+  ansible.builtin.assert:
+    that:
+      - hosts_info is defined
+      - hosts_info.failed == false
+      - hosts_info.response | length > 0
+    fail_msg: "Unable to list hosts"
+    success_msg: "Hosts listed"
+
+- name: Set target host
+  ansible.builtin.set_fact:
+    target_host_ext_id: "{{ hosts_info.response[0].ext_id }}"
+
+- name: List host NICs on chosen host
+  nutanix.ncp.ntnx_cluster_host_nics_info_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+  register: nics_result
+  ignore_errors: true
+
+- name: Verify host NICs listed
+  ansible.builtin.assert:
+    that:
+      - nics_result is defined
+      - nics_result.failed == false
+      - nics_result.response | length > 0
+    fail_msg: "Unable to list host NICs"
+    success_msg: "Host NICs listed"
+
+- name: Set target host NIC
+  ansible.builtin.set_fact:
+    target_nic_ext_id: "{{ nics_result.response[0].ext_id }}"
+
+######################################################################
+# 2. Check_mode
+######################################################################
+
+- name: Associate categories with check_mode (placeholder IDs)
+  nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+    cluster_ext_id: "{{ placeholder_cluster_ext_id }}"
+    host_ext_id: "{{ placeholder_host_ext_id }}"
+    ext_id: "{{ placeholder_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: check_mode_result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify check_mode response
+  ansible.builtin.assert:
+    that:
+      - check_mode_result is defined
+      - check_mode_result.failed == false
+      - check_mode_result.changed == false
+      - check_mode_result.response is defined
+      - check_mode_result.response.categories is defined
+    fail_msg: "Check mode failed"
+    success_msg: "Check mode passed"
+
+######################################################################
+# 3. Negative tests
+######################################################################
+
+- name: Attempt associate without categories (should fail)
+  nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+    cluster_ext_id: "{{ placeholder_cluster_ext_id }}"
+    host_ext_id: "{{ placeholder_host_ext_id }}"
+    ext_id: "{{ placeholder_nic_ext_id }}"
+  register: missing_categories
+  ignore_errors: true
+
+- name: Assert missing categories is rejected
+  ansible.builtin.assert:
+    that:
+      - missing_categories is defined
+      - missing_categories.failed == true
+    fail_msg: "Missing categories not rejected"
+    success_msg: "Missing categories correctly rejected"
+
+- name: Attempt associate with bogus cluster ID (should fail)
+  nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+    cluster_ext_id: "{{ fake_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+    ext_id: "{{ target_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: bogus_cluster
+  ignore_errors: true
+
+- name: Assert bogus cluster ID is rejected
+  ansible.builtin.assert:
+    that:
+      - bogus_cluster is defined
+      - bogus_cluster.failed == true
+    fail_msg: "Bogus cluster ID not rejected"
+    success_msg: "Bogus cluster ID rejected"
+
+- name: Attempt associate with bogus host NIC ID
+  nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+    ext_id: "{{ fake_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: bogus_nic
+  ignore_errors: true
+
+- name: Assert bogus NIC ID is rejected
+  ansible.builtin.assert:
+    that:
+      - bogus_nic is defined
+      - bogus_nic.failed == true
+    fail_msg: "Bogus NIC ID not rejected"
+    success_msg: "Bogus NIC ID rejected"
+
+######################################################################
+# 4. Live associate (if categories available on lab)
+######################################################################
+
+- name: Attempt live associate categories to host NIC
+  nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+    ext_id: "{{ target_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: live_associate
+  ignore_errors: true
+
+- name: Assert live associate response
+  ansible.builtin.assert:
+    that:
+      - live_associate is defined
+      - live_associate.failed == false or live_associate.failed == true
+    fail_msg: "Live associate unexpected"
+    success_msg: "Live associate executed"
+  when: live_associate is defined

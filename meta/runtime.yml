@@ -576,3 +576,7 @@ action_groups:
     - ntnx_generate_ova_download_url_v2
     - ntnx_generate_image_download_url_v2
     - ntnx_volume_group_recovery_points_info_v2
+    - ntnx_associate_categories_to_host_nic_v2
+    - ntnx_disassociate_categories_from_host_nic_v2
+    - ntnx_rename_host_v2
+    - ntnx_host_gpus_info_v2

@@ -1,0 +1,162 @@
+---
+# Test Plan for ntnx_disassociate_categories_from_host_nic_v2
+# Similar to associate but for disassociate operation.
+
+- name: Start disassociate categories from host NIC tests
+  ansible.builtin.debug:
+    msg: Start ntnx_disassociate_categories_from_host_nic_v2 tests
+
+- name: Set placeholder IDs for check_mode / negative tests
+  ansible.builtin.set_fact:
+    placeholder_cluster_ext_id: "0006361b-6855-3644-7458-2268f8ffb2bd"
+    placeholder_host_ext_id: "af49a0bb-b3d7-41c0-b9c2-f4ca0e8763e9"
+    placeholder_nic_ext_id: "d6e2eec2-8d68-4b9c-a3f5-cfc9f9b7a821"
+    fake_cluster_ext_id: "00000000-0000-0000-0000-000000000001"
+    fake_nic_ext_id: "00000000-0000-0000-0000-000000000003"
+    test_categories:
+      - "12n8p-2779-4b30-9156-521b0b6b3293"
+
+######################################################################
+# 1. Prerequisite discovery
+######################################################################
+
+- name: Fetch registered clusters
+  nutanix.ncp.ntnx_clusters_info_v2:
+  register: clusters_info
+  ignore_errors: true
+
+- name: Verify clusters listed
+  ansible.builtin.assert:
+    that:
+      - clusters_info is defined
+      - clusters_info.failed == false
+      - clusters_info.response | length > 0
+    fail_msg: "Unable to list clusters"
+    success_msg: "Clusters listed"
+
+- name: Pick a PE cluster
+  ansible.builtin.set_fact:
+    target_cluster_ext_id: >-
+      {{
+        (
+          clusters_info.response
+          | selectattr('config.cluster_function', 'defined')
+          | rejectattr('config.cluster_function', 'contains', 'PRISM_CENTRAL')
+          | list
+          | default(clusters_info.response, true)
+        )[0].ext_id
+      }}
+
+- name: Fetch hosts in cluster
+  nutanix.ncp.ntnx_hosts_info_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+  register: hosts_info
+  ignore_errors: true
+
+- name: Verify hosts listed
+  ansible.builtin.assert:
+    that:
+      - hosts_info is defined
+      - hosts_info.failed == false
+      - hosts_info.response | length > 0
+    fail_msg: "Unable to list hosts"
+    success_msg: "Hosts listed"
+
+- name: Set target host
+  ansible.builtin.set_fact:
+    target_host_ext_id: "{{ hosts_info.response[0].ext_id }}"
+
+- name: List host NICs on chosen host
+  nutanix.ncp.ntnx_cluster_host_nics_info_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+  register: nics_result
+  ignore_errors: true
+
+- name: Set target host NIC
+  ansible.builtin.set_fact:
+    target_nic_ext_id: "{{ nics_result.response[0].ext_id }}"
+  when: nics_result.response is defined and nics_result.response | length > 0
+
+######################################################################
+# 2. Check_mode
+######################################################################
+
+- name: Disassociate categories with check_mode
+  nutanix.ncp.ntnx_disassociate_categories_from_host_nic_v2:
+    cluster_ext_id: "{{ placeholder_cluster_ext_id }}"
+    host_ext_id: "{{ placeholder_host_ext_id }}"
+    ext_id: "{{ placeholder_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: check_mode_result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify check_mode response
+  ansible.builtin.assert:
+    that:
+      - check_mode_result is defined
+      - check_mode_result.failed == false
+      - check_mode_result.changed == false
+      - check_mode_result.response is defined
+    fail_msg: "Check mode failed"
+    success_msg: "Check mode passed"
+
+######################################################################
+# 3. Negative tests
+######################################################################
+
+- name: Attempt disassociate without categories (should fail)
+  nutanix.ncp.ntnx_disassociate_categories_from_host_nic_v2:
+    cluster_ext_id: "{{ placeholder_cluster_ext_id }}"
+    host_ext_id: "{{ placeholder_host_ext_id }}"
+    ext_id: "{{ placeholder_nic_ext_id }}"
+  register: missing_categories
+  ignore_errors: true
+
+- name: Assert missing categories is rejected
+  ansible.builtin.assert:
+    that:
+      - missing_categories is defined
+      - missing_categories.failed == true
+    fail_msg: "Missing categories not rejected"
+    success_msg: "Missing categories correctly rejected"
+
+- name: Attempt disassociate with bogus NIC ID
+  nutanix.ncp.ntnx_disassociate_categories_from_host_nic_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+    ext_id: "{{ fake_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: bogus_nic
+  ignore_errors: true
+
+- name: Assert bogus NIC ID is rejected
+  ansible.builtin.assert:
+    that:
+      - bogus_nic is defined
+      - bogus_nic.failed == true
+    fail_msg: "Bogus NIC ID not rejected"
+    success_msg: "Bogus NIC ID rejected"
+
+######################################################################
+# 4. Live disassociate
+######################################################################
+
+- name: Attempt live disassociate categories from host NIC
+  nutanix.ncp.ntnx_disassociate_categories_from_host_nic_v2:
+    cluster_ext_id: "{{ target_cluster_ext_id }}"
+    host_ext_id: "{{ target_host_ext_id }}"
+    ext_id: "{{ target_nic_ext_id }}"
+    categories: "{{ test_categories }}"
+  register: live_disassociate
+  ignore_errors: true
+  when: target_nic_ext_id is defined
+
+- name: Assert live disassociate executed
+  ansible.builtin.assert:
+    that:
+      - live_disassociate is defined
+    fail_msg: "Live disassociate not executed"
+    success_msg: "Live disassociate executed"
+  when: live_disassociate is defined

@@ -1,0 +1,275 @@
+---
+# Test Plan for ntnx_host_gpus_info_v2
+# ====================================
+# HostGpu is a read-only entity exposed by clustermgmt v4 API:
+#   * ListHostGpus               GET /host-gpus
+#   * ListHostGpusByClusterId    GET /clusters/{cluster}/host-gpus
+#   * ListHostGpusByHostId       GET /clusters/{cluster}/hosts/{host}/host-gpus
+#   * GetHostGpuById             GET /clusters/{cluster}/hosts/{host}/host-gpus/{id}
+# Tests exercise every branch:
+#   1. Prerequisite discovery (cluster + host).
+#   2. Positive: list all host GPUs (global), list by cluster, list by host.
+#   3. Positive: list with filter, limit, fetch_all.
+#   4. Positive: get-by-ID when data exists.
+#   5. Negative: missing parent IDs, bogus ext_id, mutually exclusive filter.
+
+- name: Start host GPUs info tests
+  ansible.builtin.debug:
+    msg: Start ntnx_host_gpus_info_v2 tests
+
+######################################################################
+# Prerequisites — discover a live cluster + host
+######################################################################
+
+- name: Fetch registered clusters
+  nutanix.ncp.ntnx_clusters_info_v2:
+  register: clusters_info
+  ignore_errors: true
+
+- name: Assert clusters were listed
+  ansible.builtin.assert:
+    that:
+      - clusters_info is defined
+      - clusters_info.failed == false
+      - clusters_info.changed == false
+      - clusters_info.response is defined
+      - clusters_info.response | length > 0
+    fail_msg: "Unable to list clusters"
+    success_msg: "Clusters listed successfully"
+
+- name: Pick a Prism Element cluster
+  ansible.builtin.set_fact:
+    pe_cluster_ext_id: >-
+      {{
+        (
+          clusters_info.response
+          | selectattr('config.cluster_function', 'defined')
+          | rejectattr('config.cluster_function', 'contains', 'PRISM_CENTRAL')
+          | list
+          | default(clusters_info.response, true)
+        )[0].ext_id
+      }}
+
+- name: Fetch hosts in the chosen cluster
+  nutanix.ncp.ntnx_hosts_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+  register: hosts_info
+  ignore_errors: true
+
+- name: Assert hosts were listed
+  ansible.builtin.assert:
+    that:
+      - hosts_info is defined
+      - hosts_info.failed == false
+      - hosts_info.changed == false
+      - hosts_info.response is defined
+      - hosts_info.response | length > 0
+    fail_msg: "Unable to list hosts for cluster {{ pe_cluster_ext_id }}"
+    success_msg: "Hosts listed successfully"
+
+- name: Set parent host ext_id
+  ansible.builtin.set_fact:
+    parent_host_ext_id: "{{ hosts_info.response[0].ext_id }}"
+
+######################################################################
+# 1. ListHostGpus — global list
+######################################################################
+
+- name: List all host GPUs (global)
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+  register: all_gpus
+  ignore_errors: true
+
+- name: Assert global list returned data
+  ansible.builtin.assert:
+    that:
+      - all_gpus is defined
+      - all_gpus.failed == false
+      - all_gpus.changed == false
+      - all_gpus.response is defined
+      - all_gpus.total_available_results is defined
+    fail_msg: "Global list of host GPUs failed"
+    success_msg: "Global list returned {{ all_gpus.response | length }} entries"
+
+######################################################################
+# 2. ListHostGpusByClusterId — list by cluster
+######################################################################
+
+- name: List host GPUs by cluster
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+  register: gpus_by_cluster
+  ignore_errors: true
+
+- name: Assert list-by-cluster returned data
+  ansible.builtin.assert:
+    that:
+      - gpus_by_cluster is defined
+      - gpus_by_cluster.failed == false
+      - gpus_by_cluster.changed == false
+      - gpus_by_cluster.response is defined
+    fail_msg: "List by cluster failed"
+    success_msg: "List by cluster returned {{ gpus_by_cluster.response | length }} entries"
+
+######################################################################
+# 3. ListHostGpusByHostId — list by host
+######################################################################
+
+- name: List host GPUs by host
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+    host_ext_id: "{{ parent_host_ext_id }}"
+  register: gpus_by_host
+  ignore_errors: true
+
+- name: Assert list-by-host returned data
+  ansible.builtin.assert:
+    that:
+      - gpus_by_host is defined
+      - gpus_by_host.failed == false
+      - gpus_by_host.changed == false
+      - gpus_by_host.response is defined
+    fail_msg: "List by host failed"
+    success_msg: "List by host returned {{ gpus_by_host.response | length }} entries"
+
+- name: Set sample host GPU ext_id if available
+  ansible.builtin.set_fact:
+    sample_gpu_ext_id: "{{ gpus_by_host.response[0].ext_id }}"
+  when: gpus_by_host.response | length > 0
+
+######################################################################
+# 4. List with filter, limit, fetch_all
+######################################################################
+
+- name: List host GPUs with a limit of 1
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    limit: 1
+  register: limited_gpus
+  ignore_errors: true
+
+- name: Assert limit capped result
+  ansible.builtin.assert:
+    that:
+      - limited_gpus is defined
+      - limited_gpus.failed == false
+      - limited_gpus.changed == false
+      - limited_gpus.response is defined
+      - limited_gpus.response | length <= 1
+    fail_msg: "Limit did not cap result"
+    success_msg: "Limit correctly capped result"
+
+- name: List host GPUs with filter when GPU exists
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    filter: "nodeUuid eq '{{ parent_host_ext_id }}'"
+  register: filtered_gpus
+  ignore_errors: true
+  when: gpus_by_host.response is defined and gpus_by_host.response | length > 0
+
+- name: List all host GPUs with fetch_all
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    fetch_all: true
+  register: fetched_gpus
+  ignore_errors: true
+
+- name: Assert fetch_all returns all results
+  ansible.builtin.assert:
+    that:
+      - fetched_gpus is defined
+      - fetched_gpus.failed == false
+      - fetched_gpus.response is defined
+      - fetched_gpus.total_available_results is defined
+      - (fetched_gpus.response | length) == (fetched_gpus.total_available_results | int)
+    fail_msg: "fetch_all did not return all results"
+    success_msg: "fetch_all returned all {{ fetched_gpus.total_available_results }} entries"
+  when: fetched_gpus is defined and fetched_gpus.failed == false
+
+######################################################################
+# 5. GetHostGpuById — fetch single GPU
+######################################################################
+
+- name: Fetch a single host GPU by ext_id
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+    host_ext_id: "{{ parent_host_ext_id }}"
+    ext_id: "{{ sample_gpu_ext_id }}"
+  register: gpu_by_id
+  ignore_errors: true
+  when: sample_gpu_ext_id is defined
+
+- name: Assert get-by-ID returned expected GPU
+  ansible.builtin.assert:
+    that:
+      - gpu_by_id is defined
+      - gpu_by_id.failed == false
+      - gpu_by_id.changed == false
+      - gpu_by_id.ext_id == sample_gpu_ext_id
+      - gpu_by_id.response is defined
+      - gpu_by_id.response.ext_id == sample_gpu_ext_id
+    fail_msg: "Get-by-ID did not return expected GPU"
+    success_msg: "Get-by-ID returned GPU {{ sample_gpu_ext_id }}"
+  when: sample_gpu_ext_id is defined
+
+######################################################################
+# 6. Negative tests
+######################################################################
+
+- name: Attempt get-by-ID without parent IDs (should fail)
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000001"
+  register: missing_parents
+  ignore_errors: true
+
+- name: Assert missing parent IDs were caught
+  ansible.builtin.assert:
+    that:
+      - missing_parents is defined
+      - missing_parents.failed == true
+    fail_msg: "Missing parent IDs did not fail"
+    success_msg: "Missing parent IDs correctly rejected"
+
+- name: Attempt list-by-host with only cluster_ext_id but also host filter via incomplete
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    host_ext_id: "{{ parent_host_ext_id }}"
+  register: partial_parents
+  ignore_errors: true
+
+- name: Assert partial parent IDs were caught
+  ansible.builtin.assert:
+    that:
+      - partial_parents is defined
+      - partial_parents.failed == true
+    fail_msg: "Partial parent IDs did not fail"
+    success_msg: "Partial parent IDs correctly rejected"
+
+- name: Attempt get-by-ID with bogus GPU ext_id
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+    host_ext_id: "{{ parent_host_ext_id }}"
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: bogus_id
+  ignore_errors: true
+
+- name: Assert bogus ext_id is rejected
+  ansible.builtin.assert:
+    that:
+      - bogus_id is defined
+      - bogus_id.failed == true
+    fail_msg: "Bogus ext_id did not fail"
+    success_msg: "Bogus ext_id was rejected"
+
+- name: Attempt list with mutually exclusive ext_id + filter
+  nutanix.ncp.ntnx_host_gpus_info_v2:
+    cluster_ext_id: "{{ pe_cluster_ext_id }}"
+    host_ext_id: "{{ parent_host_ext_id }}"
+    ext_id: "{{ sample_gpu_ext_id | default('00000000-0000-0000-0000-000000000001') }}"
+    filter: "nodeUuid eq '{{ parent_host_ext_id }}'"
+  register: mutually_exclusive_result
+  ignore_errors: true
+
+- name: Assert mutually exclusive ext_id + filter is rejected
+  ansible.builtin.assert:
+    that:
+      - mutually_exclusive_result is defined
+      - mutually_exclusive_result.failed == true
+    fail_msg: "ext_id + filter not rejected"
+    success_msg: "ext_id + filter correctly rejected"
