@@ -199,7 +199,7 @@ def get_module_spec():
     return module_args
 
 
-def rename_ahv_host(module, result, api_instance):
+def run_action(module, result, api_instance):
     cluster_ext_id = module.params.get("cluster_ext_id")
     host_ext_id = module.params.get("host_ext_id")
     result["ext_id"] = host_ext_id
@@ -240,6 +240,11 @@ def rename_ahv_host(module, result, api_instance):
     result["changed"] = True
 
 
+def rename_ahv_host(module, result, api_instance):
+    # Backward-compatible alias for run_action
+    return run_action(module, result, api_instance)
+
+
 def run_module():
     module = BaseModuleV4(
         argument_spec=get_module_spec(),
@@ -259,7 +264,7 @@ def run_module():
     }
 
     api_instance = get_hosts_api_instance(module)
-    rename_ahv_host(module, result, api_instance)
+    run_action(module, result, api_instance)
     module.exit_json(**result)
 
 
