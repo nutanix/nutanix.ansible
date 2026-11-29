@@ -242,7 +242,7 @@ def update_external_ssh_access_control(module, result, api_instance):
     )
     resp = None
     try:
-        resp = api_instance.update_external_ssh_access_control(
+        resp = api_instance.update_external_ssh_access_control_by_cluster_id(
             clusterExtId=cluster_ext_id, body=update_spec, **kwargs
         )
     except Exception as e:
