@@ -22,12 +22,14 @@ notes:
       This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
     - >-
       B(Get connected Domain Manager summary by ID) -
-      Required Roles: Cluster Admin, Cluster Viewer, Domain Manager Admin, Domain Manager Viewer, Internal Super Admin, NCM Connector, Prism Admin,
-      Prism Viewer, Super Admin
+      Required Roles: Cluster Admin, Cluster Viewer, Disaster Recovery Admin, Disaster Recovery Viewer,
+      Domain Manager Admin, Domain Manager Viewer, Internal Super Admin, Prism Admin, Prism Viewer, Project Admin,
+      Project Manager, Service Provider Admin, Super Admin, Tenant Admin, Tenant Consumer, Virtual Machine Admin
     - >-
       B(List local and connected Domain Manager summaries) -
-      Required Roles: Cluster Admin, Cluster Viewer, Domain Manager Admin, Domain Manager Viewer, Internal Super Admin, NCM Connector, Prism Admin,
-      Prism Viewer, Super Admin
+      Required Roles: Cluster Admin, Cluster Viewer, Disaster Recovery Admin, Disaster Recovery Viewer,
+      Domain Manager Admin, Domain Manager Viewer, Internal Super Admin, Prism Admin, Prism Viewer, Project Admin,
+      Project Manager, Service Provider Admin, Super Admin, Tenant Admin, Tenant Consumer, Virtual Machine Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=prism)"
 options:
     ext_id:
@@ -47,29 +49,49 @@ author:
 EXAMPLES = r"""
 - name: Get connected domain manager using ext_id
   nutanix.ncp.ntnx_connected_domain_managers_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "00000000-0000-0000-0000-000000000000"
   register: result
   ignore_errors: true
 
 - name: List all connected domain managers
   nutanix.ncp.ntnx_connected_domain_managers_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
   ignore_errors: true
 
 - name: List connected domain managers with filter
   nutanix.ncp.ntnx_connected_domain_managers_info_v2:
-    filter: "name eq 'PC_10.44.76.25'"
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    filter: "name eq 'domain_manager_name'"
   register: result
   ignore_errors: true
 
 - name: List connected domain managers with limit
   nutanix.ncp.ntnx_connected_domain_managers_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     limit: 1
   register: result
   ignore_errors: true
 
 - name: List all connected domain managers with fetch_all
   nutanix.ncp.ntnx_connected_domain_managers_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     fetch_all: true
   register: result
   ignore_errors: true

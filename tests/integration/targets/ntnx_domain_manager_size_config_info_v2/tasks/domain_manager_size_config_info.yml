@@ -53,7 +53,7 @@
   loop: "{{ baseline.response.specs | default([]) }}"
   loop_control:
     label: "{{ item.size | default('unknown') }}"
-  when: baseline.failed == false
+  when: not baseline.failed
 
 ########################################################################
 # 3. Scale limits shape
@@ -70,7 +70,7 @@
   loop: "{{ baseline.response.specs | default([]) }}"
   loop_control:
     label: "{{ item.size }}"
-  when: baseline.failed == false
+  when: not baseline.failed
 
 ########################################################################
 # 4. Domain check — SMALL size exists
@@ -79,7 +79,7 @@
 - name: Extract SMALL size entries
   ansible.builtin.set_fact:
     small_entries: "{{ baseline.response.specs | selectattr('size', 'equalto', 'SMALL') | list }}"
-  when: baseline.failed == false
+  when: not baseline.failed
 
 - name: Assert SMALL size is reported
   ansible.builtin.assert:
@@ -89,4 +89,4 @@
       - small_entries[0].memory_size_bytes is defined
     fail_msg: "SMALL size should be reported"
     success_msg: "SMALL size correctly reported"
-  when: baseline.failed == false
+  when: not baseline.failed

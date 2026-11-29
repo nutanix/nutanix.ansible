@@ -37,7 +37,7 @@
 
     - name: List connected domain managers with filter
       nutanix.ncp.ntnx_connected_domain_managers_info_v2:
-        filter: "name eq 'PC_10.44.76.25'"
+        filter: "name eq 'domain_manager_name'"
       register: result
       ignore_errors: true
 

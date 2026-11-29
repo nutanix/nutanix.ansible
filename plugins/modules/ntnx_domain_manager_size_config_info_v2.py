@@ -21,13 +21,12 @@ notes:
       This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
     - >-
       B(Get the supported Domain Manager (Prism Central) sizes and their resource requirements) -
-      Required Roles: Cluster Admin, Cluster Viewer, Domain Manager Admin, Domain Manager Viewer, Internal Super Admin, NCM Connector, Prism Admin,
+      Required Roles: Cluster Admin, Cluster Viewer, Domain Manager Admin, Domain Manager Viewer,
+      Flow Admin, Flow Policy Author, Flow Viewer, Internal Super Admin, NCM Connector, Prism Admin,
       Prism Viewer, Super Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=prism)"
-options: {}
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
-    - nutanix.ncp.ntnx_info_v2
     - nutanix.ncp.ntnx_logger
     - nutanix.ncp.ntnx_proxy_v2
 author:
@@ -38,6 +37,10 @@ author:
 EXAMPLES = r"""
 - name: Get domain manager size config
   nutanix.ncp.ntnx_domain_manager_size_config_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
   ignore_errors: true
 """
@@ -81,11 +84,6 @@ changed:
     returned: always
     type: bool
     sample: false
-msg:
-    description: This indicates the message if any message occurred
-    returned: When there is an error
-    type: str
-    sample: "Api Exception raised while fetching domain manager size config info"
 error:
     description: This field typically holds information about if the task have errors that occurred during the task execution
     type: str
@@ -123,6 +121,7 @@ def get_domain_manager_size_config_info(module, api_instance, result):
 
 def run_module():
     module = BaseInfoModule(
+        skip_info_args=True,
         argument_spec=get_module_spec(),
         supports_check_mode=False,
     )
