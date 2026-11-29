@@ -1,0 +1,99 @@
+# Summary:
+# This playbook demonstrates operations for host NIC categories, host rename and host GPUs:
+# 1. Discover cluster, host and host NIC to derive parent IDs
+# 2. Associate categories to host NIC
+# 3. Disassociate categories from host NIC
+# 4. Rename host
+# 5. List host GPUs - all, by cluster, by host, with filter, limit, fetch_all
+
+- name: Clusters host operations playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: "{{ nutanix_host | default('10.44.76.16') }}"
+      nutanix_username: "{{ nutanix_username | default('admin') }}"
+      nutanix_password: "{{ nutanix_password | default('Nutanix.123') }}"
+      nutanix_port: "{{ nutanix_port | default(9440) }}"
+      validate_certs: "{{ validate_certs | default(false) }}"
+  tasks:
+    - name: Set variables for host operations
+      ansible.builtin.set_fact:
+        cluster_ext_id: "0006361b-6855-3644-7458-2268f8ffb2bd"
+        host_ext_id: "af49a0bb-b3d7-41c0-b9c2-f4ca0e8763e9"
+        host_nic_ext_id: "d6e2eec2-8d68-4b9c-a3f5-cfc9f9b7a821"
+        host_gpu_ext_id: "084af8fb-87f8-46e6-a2f4-cabeffc81850"
+        category_ext_ids:
+          - "00000000-1111-0000-0000-000000000001"
+          - "00000000-2222-0000-0000-000000000002"
+        new_host_name: "new-host-name-01"
+
+    - name: Associate categories to host NIC
+      nutanix.ncp.ntnx_associate_categories_to_host_nic_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        host_ext_id: "{{ host_ext_id }}"
+        ext_id: "{{ host_nic_ext_id }}"
+        categories: "{{ category_ext_ids }}"
+      register: associate_result
+      ignore_errors: true
+
+    - name: Disassociate categories from host NIC
+      nutanix.ncp.ntnx_disassociate_categories_from_host_nic_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        host_ext_id: "{{ host_ext_id }}"
+        ext_id: "{{ host_nic_ext_id }}"
+        categories: "{{ category_ext_ids }}"
+      register: disassociate_result
+      ignore_errors: true
+
+    - name: Rename host
+      nutanix.ncp.ntnx_rename_host_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        host_ext_id: "{{ host_ext_id }}"
+        name: "{{ new_host_name }}"
+      register: rename_result
+      ignore_errors: true
+
+    - name: List all host GPUs across Prism Central
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+      register: all_host_gpus
+      ignore_errors: true
+
+    - name: List host GPUs for a specific cluster
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+      register: host_gpus_by_cluster
+      ignore_errors: true
+
+    - name: List host GPUs for a specific host
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        host_ext_id: "{{ host_ext_id }}"
+      register: host_gpus_by_host
+      ignore_errors: true
+
+    - name: List host GPUs with filter
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        filter: "nodeUuid eq 'adf0c9e0-4051-4cd2-9f6f-ca9f962e941b'"
+      register: filtered_host_gpus
+      ignore_errors: true
+
+    - name: List host GPUs with limit
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        limit: 5
+      register: limited_host_gpus
+      ignore_errors: true
+
+    - name: List all host GPUs with fetch_all
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        fetch_all: true
+      register: fetched_host_gpus
+      ignore_errors: true
+
+    - name: Fetch a specific host GPU using ext_id
+      nutanix.ncp.ntnx_host_gpus_info_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        host_ext_id: "{{ host_ext_id }}"
+        ext_id: "{{ host_gpu_ext_id }}"
+      register: single_host_gpu
+      ignore_errors: true
