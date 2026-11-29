@@ -1,0 +1,152 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create domain manager protection plan
+# 2. Update domain manager protection plan
+# 3. Failover domain manager
+# 4. Get domain manager protection plan using ext_id
+# 5. List all domain manager protection plans
+# 6. List domain manager protection plans with filter
+# 7. List domain manager protection plans with limit
+# 8. List all domain manager protection plans with fetch_all
+# 9. Delete domain manager protection plan
+
+- name: Domain Manager Protection Plan playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set varaibles
+      ansible.builtin.set_fact:
+        domain_manager_ext_id: "00000000-0000-0000-0000-000000000001"
+        remote_cluster_ext_id: "00000000-0000-0000-0000-000000000002"
+        network_ext_id: "00000000-0000-0000-0000-000000000003"
+
+    - name: Create domain manager protection plan
+      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
+        state: present
+        domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        remote_location:
+          cluster_reference:
+            ext_id: "{{ remote_cluster_ext_id }}"
+        failover_network_details:
+          network_ext_id: "{{ network_ext_id }}"
+          default_gateway:
+            ipv4:
+              value: "10.0.0.1"
+          subnet_mask:
+            ipv4:
+              value: "255.255.255.0"
+          external_address:
+            ipv4:
+              value: "10.0.0.10"
+          ip_ranges:
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.20"
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.30"
+      register: create_result
+      ignore_errors: true
+
+    - name: Update domain manager protection plan
+      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
+        state: present
+        ext_id: "{{ create_result.ext_id }}"
+        domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        remote_location:
+          cluster_reference:
+            ext_id: "{{ remote_cluster_ext_id }}"
+        failover_network_details:
+          network_ext_id: "{{ network_ext_id }}"
+          default_gateway:
+            ipv4:
+              value: "10.0.0.1"
+          subnet_mask:
+            ipv4:
+              value: "255.255.255.0"
+          external_address:
+            ipv4:
+              value: "10.0.0.10"
+          ip_ranges:
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.20"
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.30"
+      register: update_result
+      ignore_errors: true
+
+    - name: Failover domain manager
+      nutanix.ncp.ntnx_failover_domain_manager_v2:
+        ext_id: "{{ create_result.ext_id }}"
+        failover_type: "UNPLANNED"
+        network_spec:
+          network_ext_id: "{{ network_ext_id }}"
+          external_address:
+            ipv4:
+              value: "10.0.0.20"
+          default_gateway:
+            ipv4:
+              value: "10.0.0.1"
+          subnet_mask:
+            ipv4:
+              value: "255.255.255.0"
+          ip_ranges:
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.20"
+            - begin:
+              end:
+                ipv4:
+                  value: "10.0.0.30"
+      register: failover_result
+      ignore_errors: true
+
+    - name: Get domain manager protection plan using ext_id
+      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+        ext_id: "{{ create_result.ext_id }}"
+      register: get_result
+      ignore_errors: true
+
+    - name: List all domain manager protection plans
+      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+      register: list_result
+      ignore_errors: true
+
+    - name: List domain manager protection plans with filter
+      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+        filter: "domainManagerExtId eq '{{ domain_manager_ext_id }}'"
+      register: filter_result
+      ignore_errors: true
+
+    - name: List domain manager protection plans with limit
+      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+        limit: 1
+      register: limit_result
+      ignore_errors: true
+
+    - name: List all domain manager protection plans with fetch_all
+      nutanix.ncp.ntnx_domain_manager_protection_plans_info_v2:
+        fetch_all: true
+      register: fetch_all_result
+      ignore_errors: true
+
+    - name: Delete domain manager protection plan
+      nutanix.ncp.ntnx_domain_manager_protection_plan_v2:
+        state: absent
+        ext_id: "{{ create_result.ext_id }}"
+      register: delete_result
+      ignore_errors: true
