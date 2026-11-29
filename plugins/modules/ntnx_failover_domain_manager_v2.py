@@ -432,28 +432,24 @@ def get_module_spec():
         external_address=dict(
             type="dict", options=ip_address_spec, obj=prism_sdk.IPAddress
         ),
-        network_ext_id=dict(type="str"),
+        network_ext_id=dict(type="str", required=True),
         default_gateway=dict(
             type="dict",
             options=ip_address_or_fqdn_spec,
             obj=prism_sdk.IPAddressOrFQDN,
+            required=True,
         ),
         subnet_mask=dict(
             type="dict",
             options=ip_address_or_fqdn_spec,
             obj=prism_sdk.IPAddressOrFQDN,
+            required=True,
         ),
         ip_ranges=dict(
             type="list",
             elements="dict",
             options=ip_range_spec,
             obj=prism_sdk.IpRange,
-        ),
-        ip_addresses=dict(
-            type="list",
-            elements="dict",
-            options=ip_address_spec,
-            obj=prism_sdk.IPAddress,
         ),
     )
 

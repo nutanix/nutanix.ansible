@@ -473,7 +473,6 @@ EXAMPLES = r"""
     state: absent
     ext_id: "00000000-0000-0000-0000-000000000004"
   register: result
-
 """
 
 RETURN = r"""
@@ -563,6 +562,7 @@ from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
+from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 from ..module_utils.v4.prism.helpers import (  # noqa: E402
     get_domain_manager_protection_plan,
 )
@@ -580,7 +580,6 @@ from ..module_utils.v4.utils import (  # noqa: E402
     strip_internal_attributes,
     validate_required_params,
 )
-from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 
 SDK_IMP_ERROR = None
 try:
@@ -629,7 +628,6 @@ def get_module_spec():
 
     cluster_reference_spec = dict(
         ext_id=dict(type="str", required=True),
-        name=dict(type="str"),
     )
 
     remote_location_spec = dict(
@@ -644,28 +642,24 @@ def get_module_spec():
         external_address=dict(
             type="dict", options=ip_address_spec, obj=prism_sdk.IPAddress
         ),
-        network_ext_id=dict(type="str"),
+        network_ext_id=dict(type="str", required=True),
         default_gateway=dict(
             type="dict",
             options=ip_address_or_fqdn_spec,
             obj=prism_sdk.IPAddressOrFQDN,
+            required=True,
         ),
         subnet_mask=dict(
             type="dict",
             options=ip_address_or_fqdn_spec,
             obj=prism_sdk.IPAddressOrFQDN,
+            required=True,
         ),
         ip_ranges=dict(
             type="list",
             elements="dict",
             options=ip_range_spec,
             obj=prism_sdk.IpRange,
-        ),
-        ip_addresses=dict(
-            type="list",
-            elements="dict",
-            options=ip_address_spec,
-            obj=prism_sdk.IPAddress,
         ),
     )
 
