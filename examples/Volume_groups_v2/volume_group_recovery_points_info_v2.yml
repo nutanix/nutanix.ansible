@@ -1,4 +1,13 @@
 ---
+# Summary:
+# This playbook will do:
+# 1. Get volume group recovery point by ext_id
+# 2. List all volume group recovery points
+# 3. List volume group recovery points with filter
+# 4. List volume group recovery points with limit
+# 5. List all volume group recovery points with fetch_all
+# 6. List volume group recovery points with apply
+
 - name: Volume group recovery points info playbook
   hosts: localhost
   gather_facts: false
@@ -39,5 +48,11 @@
     - name: List all volume group recovery points with fetch_all
       nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
         fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: List volume group recovery points with apply
+      nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+        apply: "groupby((volumeGroupExtId))"
       register: result
       ignore_errors: true

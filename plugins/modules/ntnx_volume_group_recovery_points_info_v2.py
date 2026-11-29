@@ -23,10 +23,14 @@ notes:
     This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
   - >-
     B(Get a Volume Group Recovery Point) -
-    Required Roles: Backup Admin, CSI System, Disaster Recovery Admin, Disaster Recovery Viewer, Kubernetes Data Services System, Prism Admin, Prism Viewer, Project Manager, Storage Admin, Storage Viewer, Super Admin, Self-Service Admin (deprecated)
+    Required Roles: Backup Admin, CSI System, Disaster Recovery Admin, Disaster Recovery Viewer,
+    Kubernetes Data Services System, Prism Admin, Prism Viewer, Project Admin, Project Manager,
+    Self-Service Admin (Deprecated), Storage Admin, Storage Viewer, Super Admin, Tenant Admin, Tenant Consumer
   - >-
     B(List Volume Group Recovery Points) -
-    Required Roles: Backup Admin, CSI System, Disaster Recovery Admin, Disaster Recovery Viewer, Kubernetes Data Services System, Prism Admin, Prism Viewer, Project Manager, Storage Admin, Storage Viewer, Super Admin, Self-Service Admin (deprecated)
+    Required Roles: Backup Admin, CSI System, Disaster Recovery Admin, Disaster Recovery Viewer,
+    Kubernetes Data Services System, Prism Admin, Prism Viewer, Project Admin, Project Manager,
+    Self-Service Admin (Deprecated), Storage Admin, Storage Viewer, Super Admin, Tenant Admin, Tenant Consumer
   - "Ref: U(https://developers.nutanix.com/api-reference?namespace=volumes)"
 options:
   ext_id:
@@ -34,6 +38,14 @@ options:
       - The External ID of the volume group recovery point.
     type: str
     required: false
+  apply:
+    description:
+      - A URL query parameter that allows clients to specify a sequence of transformations to the
+        entity set, such as groupby, orderby, aggregate etc.
+      - For example C(groupby((property))) will get the entity set grouped by "property".
+      - The sequence must start with groupby, which may include multiple nested aggregates.
+        It may optionally be followed by orderby and/or pagination parameters.
+    type: str
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_info_v2
@@ -47,30 +59,60 @@ author:
 EXAMPLES = r"""
 - name: Get volume group recovery point by external ID
   nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "b387359d-fa5c-4d58-9eb2-3af1a4976319"
   register: result
   ignore_errors: true
 
 - name: List all volume group recovery points
   nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
   ignore_errors: true
 
 - name: List volume group recovery points with filter
   nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     filter: "volumeGroupName eq 'vg1'"
   register: result
   ignore_errors: true
 
 - name: List volume group recovery points with limit
   nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     limit: 1
   register: result
   ignore_errors: true
 
 - name: List all volume group recovery points with fetch_all
   nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List volume group recovery points with apply
+  nutanix.ncp.ntnx_volume_group_recovery_points_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    apply: "groupby((volumeGroupExtId))"
   register: result
   ignore_errors: true
 """
@@ -178,6 +220,7 @@ warnings.filterwarnings("ignore", message="Unverified HTTPS request is being mad
 def get_module_spec():
     module_args = dict(
         ext_id=dict(type="str"),
+        apply=dict(type="str"),
     )
     return module_args
 
@@ -191,7 +234,7 @@ def get_volume_group_recovery_point_using_ext_id(module, api_instance, result):
 
 def get_volume_group_recovery_points(module, api_instance, result):
     sg = SpecGenerator(module)
-    kwargs, err = sg.get_info_spec(attr=module.params)
+    kwargs, err = sg.get_info_spec(attr=module.params, extra_params=["apply"])
     if err:
         result["error"] = err
         module.fail_json(
@@ -227,6 +270,7 @@ def run_module():
         supports_check_mode=False,
         mutually_exclusive=[
             ("ext_id", "filter"),
+            ("ext_id", "apply"),
         ],
     )
     remove_param_with_none_value(module.params)
