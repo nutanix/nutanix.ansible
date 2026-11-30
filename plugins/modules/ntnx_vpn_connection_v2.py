@@ -22,13 +22,13 @@ notes:
       The required roles depend on the operation being performed.
     - >-
       B(Create a VPN connection) -
-      Required Roles: Prism Admin, Super Admin
+      Required Roles: Account Owner, Administrator, Network Infra Admin, Prism Admin, Project Admin, Super Admin, Tenant Admin, VPC Admin
     - >-
       B(Update a VPN connection) -
-      Required Roles: Prism Admin, Super Admin
+      Required Roles: Account Owner, Administrator, Network Infra Admin, Prism Admin, Project Admin, Super Admin, Tenant Admin, VPC Admin
     - >-
       B(Delete a VPN connection) -
-      Required Roles: Prism Admin, Super Admin
+      Required Roles: Account Owner, Administrator, Network Infra Admin, Prism Admin, Project Admin, Super Admin, Tenant Admin, VPC Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=networking)"
 options:
   state:
@@ -285,69 +285,6 @@ options:
       - Priority assigned to routes received on this connection over eBGP.
     type: int
     required: false
-  advertised_prefixes:
-    description:
-      - IP prefixes advertised to the remote gateway over BGP.
-    type: list
-    elements: dict
-    required: false
-    suboptions:
-      ipv4:
-        description:
-          - IPv4 subnet.
-        type: dict
-        required: false
-        suboptions:
-          ip:
-            description:
-              - IP address.
-            type: dict
-            required: true
-            suboptions:
-              value:
-                description:
-                  - The IPv4 address value.
-                type: str
-                required: true
-              prefix_length:
-                description:
-                  - Prefix length.
-                type: int
-                required: false
-                default: 32
-          prefix_length:
-            description:
-              - Prefix length of the IPv4 subnet.
-            type: int
-            required: true
-      ipv6:
-        description:
-          - IPv6 subnet.
-        type: dict
-        required: false
-        suboptions:
-          ip:
-            description:
-              - IP address.
-            type: dict
-            required: true
-            suboptions:
-              value:
-                description:
-                  - The IPv6 address value.
-                type: str
-                required: true
-              prefix_length:
-                description:
-                  - Prefix length.
-                type: int
-                required: false
-                default: 128
-          prefix_length:
-            description:
-              - Prefix length of the IPv6 subnet.
-            type: int
-            required: true
   project_ext_id:
     description:
       - UUID of the project that owns this entity.
@@ -643,39 +580,6 @@ def _get_ip_address_or_ip_spec():
     )
 
 
-def _get_ip_subnet_spec():
-    return dict(
-        ipv4=dict(
-            type="dict",
-            required=False,
-            obj=networking_sdk.IPv4Subnet,
-            options=dict(
-                ip=dict(
-                    type="dict",
-                    required=True,
-                    options=_get_ipv4_address_spec(),
-                    obj=networking_sdk.IPv4Address,
-                ),
-                prefix_length=dict(type="int", required=True),
-            ),
-        ),
-        ipv6=dict(
-            type="dict",
-            required=False,
-            obj=networking_sdk.IPv6Subnet,
-            options=dict(
-                ip=dict(
-                    type="dict",
-                    required=True,
-                    options=_get_ipv6_address_spec(),
-                    obj=networking_sdk.IPv6Address,
-                ),
-                prefix_length=dict(type="int", required=True),
-            ),
-        ),
-    )
-
-
 def _get_ipsec_config_spec():
     return dict(
         pre_shared_key=dict(type="str", required=True, no_log=True),
@@ -953,15 +857,9 @@ def delete_vpn_connection(module, result, api_instance):
         result["msg"] = "Vpn connection with ext_id:{0} will be deleted.".format(ext_id)
         return
 
-    old_spec = get_vpn_connection(module, api_instance, ext_id)
-    etag = get_etag(data=old_spec)
-    kwargs = {}
-    if etag:
-        kwargs["if_match"] = etag
-
     resp = None
     try:
-        resp = api_instance.delete_vpn_connection_by_id(extId=ext_id, **kwargs)
+        resp = api_instance.delete_vpn_connection_by_id(extId=ext_id)
     except Exception as e:
         raise_api_exception(
             module=module,

@@ -23,62 +23,47 @@ notes:
       This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
     - >-
       B(Get VPN connection by ext_id) -
-      Required Roles: Consumer, Developer, Network Infra Admin, Operator,
-      Prism Admin, Prism Viewer, Project Admin, Super Admin,
-      Virtual Machine Admin, Virtual Machine Operator, Virtual Machine Viewer,
-      VPC Admin
+      Required Roles: Account Owner, Administrator, Network Infra Admin, Prism Admin, Prism Viewer, Project Admin, Super Admin, Tenant Admin, User, VPC Admin
     - >-
       B(Get list of VPN connections) -
-      Required Roles: Consumer, Developer, Network Infra Admin, Operator,
-      Prism Admin, Prism Viewer, Project Admin, Super Admin,
-      Virtual Machine Admin, Virtual Machine Operator, Virtual Machine Viewer,
-      VPC Admin
-    - >-
-      B(Get VPN connection statistics) -
-      Required Roles: Consumer, Developer, Network Infra Admin, Operator,
-      Prism Admin, Prism Viewer, Project Admin, Super Admin,
-      Virtual Machine Admin, Virtual Machine Operator, Virtual Machine Viewer,
-      VPC Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=networking)"
+      Required Roles: Account Owner, Administrator, Network Infra Admin, Prism Admin, Prism Viewer, Project Admin, Super Admin, Tenant Admin, User, VPC Admin
 options:
   ext_id:
     description:
       - The external ID of the VPN connection.
     type: str
-  start_time:
+  filter:
     description:
-      - The start time of the period for which stats should be reported.
-      - The value should be in extended ISO-8601 format.
-      - Required when fetching VPN connection statistics.
+      - The filter in OData syntax used for the results
     type: str
-  end_time:
+  page:
     description:
-      - The end time of the period for which stats should be reported.
-      - The value should be in extended ISO-8601 format.
-      - Required when fetching VPN connection statistics.
-    type: str
-  sampling_interval:
-    description:
-      - The sampling interval in seconds at which statistical data should be collected.
+      - The number of page
     type: int
-  stat_type:
+  limit:
     description:
-      - The type of stats.
-    type: str
-    choices:
-      - SUM
-      - AVG
-      - MIN
-      - MAX
-      - COUNT
-      - LAST
-  select:
+      - The number of records
+    type: int
+  orderby:
     description:
-      - A URL query parameter that allows clients to request a specific set of properties.
+      - The sort order in which results are returned
     type: str
+  fetch_all:
+    description:
+      - When C(true), lists all the entities available using pagination. C(page) and C(limit) are ignored
+      - When C(false), return a single page using the API default page size (50)
+        unless C(limit)/C(page) are set.
+      - Does not apply when fetching a single entity by C(ext_id).
+    type: bool
+    required: false
+    default: false
+  read_timeout:
+    description: Read timeout in milliseconds for API calls.
+    type: int
+    required: false
+    default: 30000
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
-  - nutanix.ncp.ntnx_info_v2
   - nutanix.ncp.ntnx_logger
   - nutanix.ncp.ntnx_proxy_v2
 author:
@@ -89,37 +74,49 @@ author:
 EXAMPLES = r"""
 - name: Get VPN connection using ext_id
   nutanix.ncp.ntnx_vpn_connections_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "11111111-2222-3333-4444-555555555555"
-  register: result
-  ignore_errors: true
-
-- name: Get VPN connection stats
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    ext_id: "11111111-2222-3333-4444-555555555555"
-    start_time: "2024-07-31T12:41:56.955Z"
-    end_time: "2024-08-01T12:41:56.955Z"
   register: result
   ignore_errors: true
 
 - name: List all VPN connections
   nutanix.ncp.ntnx_vpn_connections_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
   ignore_errors: true
 
 - name: List VPN connections with filter
   nutanix.ncp.ntnx_vpn_connections_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     filter: "name eq 'vpn_connection_ansible'"
   register: result
   ignore_errors: true
 
 - name: List VPN connections with limit
   nutanix.ncp.ntnx_vpn_connections_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     limit: 1
   register: result
   ignore_errors: true
 
 - name: List all VPN connections with fetch_all
   nutanix.ncp.ntnx_vpn_connections_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     fetch_all: true
   register: result
   ignore_errors: true
@@ -219,7 +216,6 @@ import warnings  # noqa: E402
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.network.api_client import (  # noqa: E402
-    get_vpn_connection_stats_api_instance,
     get_vpn_connections_api_instance,
 )
 from ..module_utils.v4.network.helpers import get_vpn_connection  # noqa: E402
@@ -238,14 +234,11 @@ def get_module_spec():
 
     module_args = dict(
         ext_id=dict(type="str"),
-        start_time=dict(type="str"),
-        end_time=dict(type="str"),
-        sampling_interval=dict(type="int"),
-        stat_type=dict(
-            type="str",
-            choices=["SUM", "AVG", "MIN", "MAX", "COUNT", "LAST"],
-        ),
-        select=dict(type="str"),
+        filter=dict(type="str"),
+        page=dict(type="int"),
+        limit=dict(type="int"),
+        orderby=dict(type="str"),
+        fetch_all=dict(type="bool"),
     )
 
     return module_args
@@ -253,85 +246,24 @@ def get_module_spec():
 
 def get_vpn_connection_using_ext_id(module, api_instance, result):
     ext_id = module.params.get("ext_id")
-    # If start_time and end_time are provided, fetch stats instead
-    if module.params.get("start_time") and module.params.get("end_time"):
-        get_vpn_connection_stats(module, result)
-        return
     resp = get_vpn_connection(module, api_instance, ext_id)
     result["ext_id"] = ext_id
     result["response"] = strip_internal_attributes(resp.to_dict())
-
-
-def get_vpn_connection_stats(module, result):
-    ext_id = module.params.get("ext_id")
-    result["ext_id"] = ext_id
-    start_time = module.params.get("start_time")
-    end_time = module.params.get("end_time")
-    sampling_interval = module.params.get("sampling_interval")
-    stat_type = module.params.get("stat_type")
-    select = module.params.get("select")
-    page = module.params.get("page")
-    limit = module.params.get("limit")
-    stats_api = get_vpn_connection_stats_api_instance(module)
-
-    kwargs = {}
-    if sampling_interval is not None:
-        kwargs["_samplingInterval"] = sampling_interval
-    if stat_type is not None:
-        kwargs["_statType"] = stat_type
-    if page is not None:
-        kwargs["_page"] = page
-    if limit is not None:
-        kwargs["_limit"] = limit
-    if select is not None:
-        kwargs["_select"] = select
-
-    try:
-        resp = stats_api.get_vpn_connection_stats(
-            extId=ext_id, _startTime=start_time, _endTime=end_time, **kwargs
-        )
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while fetching vpn connection stats",
-        )
-
-    if getattr(resp, "data", None):
-        result["response"] = strip_internal_attributes(resp.to_dict()).get("data")
-    else:
-        result["response"] = strip_internal_attributes(resp.to_dict())
 
 
 def get_vpn_connections(module, api_instance, result):
 
     sg = SpecGenerator(module)
     kwargs, err = sg.get_info_spec(attr=module.params)
-    # Remove stats-specific params that are not supported by list API
-    for key in [
-        "start_time",
-        "end_time",
-        "sampling_interval",
-        "stat_type",
-        "select",
-    ]:
-        # get_info_spec may include them if they were in module.params; list API does not support them
-        pass
 
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating vpn connections info spec", **result)
 
-    # Only keep list-supported query params
-    list_kwargs = {}
-    for k in ["_page", "_limit", "_filter", "_orderby", "_select"]:
-        if k in kwargs:
-            list_kwargs[k] = kwargs[k]
-
     try:
         resp = list_entities(
             api_instance.list_vpn_connections,
-            kwargs=list_kwargs,
+            kwargs=kwargs,
         )
     except Exception as e:
         raise_api_exception(
@@ -353,6 +285,7 @@ def get_vpn_connections(module, api_instance, result):
 def run_module():
     module = BaseInfoModule(
         argument_spec=get_module_spec(),
+        skip_info_args=True,
         supports_check_mode=False,
         mutually_exclusive=[
             ("ext_id", "filter"),
