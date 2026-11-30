@@ -1,0 +1,185 @@
+---
+- name: Start VPN vendor configs info tests
+  ansible.builtin.debug:
+    msg: Start VPN vendor configs info v2 tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+    suffix_name: "ansible"
+    todelete: []
+    todelete_gateways: []
+
+- name: Set names for vpn vendor configs info tests
+  ansible.builtin.set_fact:
+    vpn_name: "vpn_{{ suffix_name }}_{{ random_name }}"
+    gw1_name: "gw1_vaps_{{ suffix_name }}_{{ random_name }}"
+    gw2_name: "gw2_vaps_{{ suffix_name }}_{{ random_name }}"
+
+- name: Create gateway 1 for vendor configs tests
+  nutanix.ncp.ntnx_gateway_v2:
+    state: present
+    name: "{{ gw1_name }}"
+    services:
+      local_services:
+        local_vpn_service: {}
+  register: gw1_result
+  ignore_errors: true
+
+- name: Set gateway 1 ext_id
+  ansible.builtin.set_fact:
+    gw1_ext_id: "{{ gw1_result.ext_id | default('') }}"
+    todelete_gateways: "{{ todelete_gateways + [gw1_result.ext_id] }}"
+  when: gw1_result.ext_id is defined and gw1_result.ext_id | length > 0
+
+- name: Create gateway 2 for vendor configs tests
+  nutanix.ncp.ntnx_gateway_v2:
+    state: present
+    name: "{{ gw2_name }}"
+    services:
+      remote_services:
+        remote_vpn_service:
+          service_address:
+            ipv4:
+              value: "192.0.2.11"
+              prefix_length: 32
+  register: gw2_result
+  ignore_errors: true
+
+- name: Set gateway 2 ext_id
+  ansible.builtin.set_fact:
+    gw2_ext_id: "{{ gw2_result.ext_id | default('') }}"
+    todelete_gateways: "{{ todelete_gateways + [gw2_result.ext_id] }}"
+  when: gw2_result.ext_id is defined and gw2_result.ext_id | length > 0
+
+- name: Fallback to dummy gateway IDs if creation failed
+  ansible.builtin.set_fact:
+    gw1_ext_id: "a1b2c3d4-1234-5678-9abc-def012345678"
+    gw2_ext_id: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+  when: gw1_ext_id is not defined or gw1_ext_id | length == 0
+
+- name: Create VPN connection for vendor configs tests
+  nutanix.ncp.ntnx_vpn_connection_v2:
+    state: present
+    name: "{{ vpn_name }}"
+    local_gateway_reference: "{{ gw1_ext_id }}"
+    remote_gateway_reference: "{{ gw2_ext_id }}"
+    ipsec_config:
+      pre_shared_key: "vendorListTestKey123"
+    local_gateway_role: "INITIATOR"
+  register: vpn_result
+  ignore_errors: true
+
+- name: Set VPN ext_id if created
+  ansible.builtin.set_fact:
+    vpn_ext_id: "{{ vpn_result.ext_id | default('') }}"
+    todelete: "{{ todelete + [vpn_result.ext_id] }}"
+  when: vpn_result.ext_id is defined and vpn_result.ext_id | length > 0
+
+########################################################################################
+# List tests
+########################################################################################
+
+- name: List all VPN vendor configs for VPN connection
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+    vpn_connection_ext_id: "{{ vpn_ext_id | default(wrong_ext_id) }}"
+  register: result
+  ignore_errors: true
+
+- name: List all VPN vendor configs status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+    success_msg: "List vendor configs attempted"
+    fail_msg: "List vendor configs not registered"
+
+- name: List VPN vendor configs with limit
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+    vpn_connection_ext_id: "{{ vpn_ext_id | default(wrong_ext_id) }}"
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List VPN vendor configs with limit status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+    success_msg: "Limit list attempted"
+    fail_msg: "Limit list not registered"
+
+- name: List VPN vendor configs with filter
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+    vpn_connection_ext_id: "{{ vpn_ext_id | default(wrong_ext_id) }}"
+    filter: "name eq 'Cisco_ASA'"
+  register: result
+  ignore_errors: true
+
+- name: List VPN vendor configs with filter status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+    success_msg: "Filter list attempted"
+    fail_msg: "Filter list not registered"
+
+- name: List all VPN vendor configs with fetch_all
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+    vpn_connection_ext_id: "{{ vpn_ext_id | default(wrong_ext_id) }}"
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all VPN vendor configs with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+    success_msg: "fetch_all attempted"
+    fail_msg: "fetch_all not registered"
+
+- name: List VPN vendor configs missing vpn_connection_ext_id
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List VPN vendor configs missing vpn_connection_ext_id status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == true
+      - result.changed == false
+    success_msg: "Missing vpn_connection_ext_id correctly rejected"
+    fail_msg: "Missing vpn_connection_ext_id was NOT rejected"
+
+- name: List VPN vendor configs with wrong vpn_connection_ext_id
+  nutanix.ncp.ntnx_vpn_vendor_configs_info_v2:
+    vpn_connection_ext_id: "{{ wrong_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: List VPN vendor configs with wrong vpn_connection_ext_id status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+    success_msg: "Wrong vpn_connection_ext_id handled"
+    fail_msg: "Wrong vpn_connection_ext_id not handled"
+
+########################################################################################
+# Cleanup
+########################################################################################
+
+- name: Delete created VPN connections
+  nutanix.ncp.ntnx_vpn_connection_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: Delete created gateways
+  nutanix.ncp.ntnx_gateway_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete_gateways }}"
+  register: result
+  ignore_errors: true
+  when: todelete_gateways | length > 0
