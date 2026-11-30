@@ -1,0 +1,49 @@
+---
+- name: NIC Profiles share and unshare playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: "{{ ip }}"
+      nutanix_username: "{{ username }}"
+      nutanix_password: "{{ password }}"
+      validate_certs: false
+  tasks:
+    - name: Create NIC profile shared with a project
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: present
+        name: "nic_profile_sriov_shared_example"
+        capability_config:
+          capability_type: "SRIOV"
+        nic_family: "15b3:101d"
+        shared_with_projects:
+          - "26ff200c-e24c-47f7-809b-00a571fe7ecc"
+      register: result
+      ignore_errors: true
+
+    - name: Update sharing to add a second project
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: present
+        ext_id: "{{ result.ext_id | default('ad2c7c4e-4694-4c95-82f4-eadc761a4d17') }}"
+        shared_with_projects:
+          - "26ff200c-e24c-47f7-809b-00a571fe7ecc"
+          - "36ff200c-e24c-47f7-809b-00a571fe7ecc"
+      register: result
+      ignore_errors: true
+
+    - name: Unshare NIC profile from all projects
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: present
+        ext_id: "{{ result.ext_id | default('ad2c7c4e-4694-4c95-82f4-eadc761a4d17') }}"
+        shared_with_projects: []
+      register: result
+      ignore_errors: true
+
+    - name: Share NIC profile on update (single project)
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: present
+        ext_id: "ad2c7c4e-4694-4c95-82f4-eadc761a4d17"
+        shared_with_projects:
+          - "26ff200c-e24c-47f7-809b-00a571fe7ecc"
+      register: result
+      ignore_errors: true
