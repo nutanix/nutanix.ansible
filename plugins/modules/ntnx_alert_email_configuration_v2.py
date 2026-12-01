@@ -401,7 +401,7 @@ def update_alert_email_configuration(module, result, api_instance):
 
     kwargs = {"if_match": etag_value}
     try:
-        resp = api_instance.update_alert_email_configuration(body=update_spec, **kwargs)
+        api_instance.update_alert_email_configuration(body=update_spec, **kwargs)
     except Exception as e:
         raise_api_exception(
             module=module,
