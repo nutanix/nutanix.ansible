@@ -1120,7 +1120,9 @@ def create_cluster_profile(module, cluster_profiles, result):
 def check_cluster_idempotency(current_spec, update_spec):
     current_spec = strip_internal_attributes(current_spec.to_dict())
     update_spec = strip_internal_attributes(update_spec.to_dict())
-    users_current_snmp_config = (current_spec.get("snmp_config") or {}).get("users") or []
+    users_current_snmp_config = (current_spec.get("snmp_config") or {}).get(
+        "users"
+    ) or []
     users_update_snmp_config = (update_spec.get("snmp_config") or {}).get("users") or []
     current_ntp_server_config = current_spec.get("ntp_server_config_list") or []
     update_ntp_server_config = update_spec.get("ntp_server_config_list") or []
