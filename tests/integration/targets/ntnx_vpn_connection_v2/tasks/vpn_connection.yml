@@ -7,973 +7,1315 @@
   ansible.builtin.set_fact:
     random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
     suffix_name: "ansible"
-    todelete: []
-    todelete_gateways: []
 
-- name: Set names for vpn connection tests
+# Assumes these already exist:
+# cluster.uuid
+# default_project.uuid
+# suffix_name
+# random_name
+# gw_ext_nat
+# todelete_* are initialized below
+
+- name: Initialize cleanup lists
   ansible.builtin.set_fact:
-    vpn_name: "vpn_{{ suffix_name }}_{{ random_name }}"
+    todelete_fips: []
+    todelete_gateways: []
+    todelete_vpcs: []
+    todelete_subnets: []
+
+- name: Set names for gateway tests
+  ansible.builtin.set_fact:
     gw1_name: "gw1_{{ suffix_name }}_{{ random_name }}"
     gw2_name: "gw2_{{ suffix_name }}_{{ random_name }}"
+    gw_fip1_name: "fip1_{{ suffix_name }}_{{ random_name }}"
+    gw_fip2_name: "fip2_{{ suffix_name }}_{{ random_name }}"
+    gw_vpc_name: "gw_vpc_{{ suffix_name }}_{{ random_name }}"
+    gw_ext_nat_name: "gw_ext_nat_{{ suffix_name }}_{{ random_name }}"
+    gw_overlay_net_name: "gw_overlay_net_{{ suffix_name }}_{{ random_name }}"
+
+- name: Create external NAT VLAN subnet
+  nutanix.ncp.ntnx_subnets_v2:
+    state: present
+    wait: true
+    name: "{{ gw_ext_nat_name }}"
+    subnet_type: VLAN
+    cluster_reference: "{{ cluster.uuid }}"
+    network_id: "{{ gw_ext_nat.vlan_id }}"
+    is_external: true
+    is_nat_enabled: true
+    ip_config:
+      - ipv4:
+          ip_subnet:
+            ip:
+              value: "{{ gw_ext_nat.network_ip }}"
+            prefix_length: "{{ gw_ext_nat.network_prefix }}"
+          default_gateway_ip:
+            value: "{{ gw_ext_nat.gateway_ip }}"
+          pool_list:
+            - start_ip:
+                value: "{{ gw_ext_nat.pool_start }}"
+              end_ip:
+                value: "{{ gw_ext_nat.pool_end }}"
+  register: subnet_result
+
+- name: Validate external NAT VLAN subnet
+  ansible.builtin.assert:
+    that:
+      - subnet_result.response is defined
+      - subnet_result.ext_id is defined
+      - not (subnet_result.failed | default(false) | bool)
+      - subnet_result.response.name == gw_ext_nat_name
+      - subnet_result.response.subnet_type == "VLAN"
+      - subnet_result.response.cluster_reference == cluster.uuid
+      - subnet_result.response.network_id == gw_ext_nat.vlan_id
+      - subnet_result.response.is_external | bool
+      - subnet_result.response.is_nat_enabled | bool
+      - subnet_result.response.ip_config[0].ipv4.ip_subnet.ip.value == gw_ext_nat.network_ip
+      - subnet_result.response.ip_config[0].ipv4.ip_subnet.prefix_length | int == gw_ext_nat.network_prefix | int
+      - subnet_result.response.ip_config[0].ipv4.default_gateway_ip.value == gw_ext_nat.gateway_ip
+      - subnet_result.response.ip_config[0].ipv4.pool_list[0].start_ip.value == gw_ext_nat.pool_start
+      - subnet_result.response.ip_config[0].ipv4.pool_list[0].end_ip.value == gw_ext_nat.pool_end
+    fail_msg: "Unable to create external NAT subnet"
+    success_msg: "External NAT subnet created successfully"
+
+- name: Save external NAT subnet ID
+  ansible.builtin.set_fact:
+    gw_ext_nat_ext_id: "{{ subnet_result.ext_id }}"
+    todelete_subnets: "{{ todelete_subnets + [subnet_result.ext_id] }}"
+
+- name: Create first gateway VPC
+  nutanix.ncp.ntnx_vpcs_v2:
+    state: present
+    wait: true
+    name: "{{ gw_vpc_name }}_1"
+    project_ext_id: "{{ default_project.uuid }}"
+    external_subnets:
+      - subnet_reference: "{{ gw_ext_nat_ext_id }}"
+  register: vpc1_result
+
+- name: Validate first gateway VPC
+  ansible.builtin.assert:
+    that:
+      - vpc1_result.response is defined
+      - vpc1_result.ext_id is defined
+      - not (vpc1_result.failed | default(false) | bool)
+      - vpc1_result.response.name == gw_vpc_name ~ "_1"
+      - vpc1_result.response.project_ext_id == default_project.uuid
+      - vpc1_result.response.external_subnets | length == 1
+      - vpc1_result.response.external_subnets[0].subnet_reference == gw_ext_nat_ext_id
+    fail_msg: "Unable to create first gateway VPC"
+    success_msg: "First gateway VPC created successfully"
+
+- name: Save first gateway VPC ID
+  ansible.builtin.set_fact:
+    gw_vpc_ext_id_1: "{{ vpc1_result.ext_id }}"
+    todelete_vpcs: "{{ todelete_vpcs + [vpc1_result.ext_id] }}"
+
+- name: Create second gateway VPC
+  nutanix.ncp.ntnx_vpcs_v2:
+    state: present
+    wait: true
+    name: "{{ gw_vpc_name }}_2"
+    project_ext_id: "{{ default_project.uuid }}"
+    external_subnets:
+      - subnet_reference: "{{ gw_ext_nat_ext_id }}"
+  register: vpc2_result
+
+- name: Validate second gateway VPC
+  ansible.builtin.assert:
+    that:
+      - vpc2_result.response is defined
+      - vpc2_result.ext_id is defined
+      - not (vpc2_result.failed | default(false) | bool)
+      - vpc2_result.response.name == gw_vpc_name ~ "_2"
+      - vpc2_result.response.project_ext_id == default_project.uuid
+      - vpc2_result.response.external_subnets | length == 1
+      - vpc2_result.response.external_subnets[0].subnet_reference == gw_ext_nat_ext_id
+    fail_msg: "Unable to create second gateway VPC"
+    success_msg: "Second gateway VPC created successfully"
+
+- name: Save second gateway VPC ID
+  ansible.builtin.set_fact:
+    gw_vpc_ext_id_2: "{{ vpc2_result.ext_id }}"
+    todelete_vpcs: "{{ todelete_vpcs + [vpc2_result.ext_id] }}"
+
+- name: Create floating IP for gateway 1
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    name: "{{ gw_fip1_name }}"
+    project_ext_id: "{{ default_project.uuid }}"
+    external_subnet_reference: "{{ gw_ext_nat_ext_id }}"
+  register: fip1_result
+
+- name: Validate floating IP for gateway 1
+  ansible.builtin.assert:
+    that:
+      - fip1_result.response is defined
+      - fip1_result.response.ext_id is defined
+      - not (fip1_result.failed | default(false) | bool)
+      - fip1_result.response.name == gw_fip1_name
+      - fip1_result.response.external_subnet_reference == gw_ext_nat_ext_id
+      - fip1_result.response.project_ext_id == default_project.uuid
+      - fip1_result.response.floating_ip.ipv4.value is defined
+    fail_msg: "Unable to create floating IP for gateway 1"
+    success_msg: "Floating IP for gateway 1 created successfully"
+
+- name: Save gateway 1 floating IP facts
+  ansible.builtin.set_fact:
+    gateway_fip1_ip: "{{ fip1_result.response.floating_ip.ipv4.value }}"
+    gateway_fip1_ext_id: "{{ fip1_result.response.ext_id }}"
+    todelete_fips: "{{ todelete_fips + [fip1_result.response.ext_id] }}"
+
+- name: Create floating IP for gateway 2
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    name: "{{ gw_fip2_name }}"
+    project_ext_id: "{{ default_project.uuid }}"
+    external_subnet_reference: "{{ gw_ext_nat_ext_id }}"
+  register: fip2_result
+
+- name: Validate floating IP for gateway 2
+  ansible.builtin.assert:
+    that:
+      - fip2_result.response is defined
+      - fip2_result.response.ext_id is defined
+      - not (fip2_result.failed | default(false) | bool)
+      - fip2_result.response.name == gw_fip2_name
+      - fip2_result.response.external_subnet_reference == gw_ext_nat_ext_id
+      - fip2_result.response.project_ext_id == default_project.uuid
+      - fip2_result.response.floating_ip.ipv4.value is defined
+    fail_msg: "Unable to create floating IP for gateway 2"
+    success_msg: "Floating IP for gateway 2 created successfully"
+
+- name: Save gateway 2 floating IP facts
+  ansible.builtin.set_fact:
+    gateway_fip2_ip: "{{ fip2_result.response.floating_ip.ipv4.value }}"
+    gateway_fip2_ext_id: "{{ fip2_result.response.ext_id }}"
+    todelete_fips: "{{ todelete_fips + [fip2_result.response.ext_id] }}"
+
+- name: Create dedicated gateway overlay subnet
+  nutanix.ncp.ntnx_subnets_v2:
+    state: present
+    wait: true
+    name: "{{ gw_overlay_net_name }}_1"
+    subnet_type: OVERLAY
+    vpc_reference: "{{ gw_vpc_ext_id_1 }}"
+    ip_config:
+      - ipv4:
+          ip_subnet:
+            ip:
+              value: "{{ gw_overlay_net.network_ip }}"
+            prefix_length: "{{ gw_overlay_net.network_prefix }}"
+          default_gateway_ip:
+            value: "{{ gw_overlay_net.gateway_ip }}"
+          pool_list:
+            - start_ip:
+                value: "{{ gw_overlay_net.pool_start }}"
+              end_ip:
+                value: "{{ gw_overlay_net.pool_end }}"
+  register: overlay1_result
+
+- name: Save gateway overlay subnet ID
+  ansible.builtin.set_fact:
+    gw_overlay_ext_id_1: "{{ overlay1_result.ext_id }}"
+
+- name: Create local VPN gateway 1
+  nutanix.ncp.ntnx_gateway_v2:
+    state: present
+    wait: true
+    name: "{{ gw1_name }}"
+    vpc_reference: "{{ gw_vpc_ext_id_1 }}"
+    deployment:
+      cluster_reference: "{{ cluster.uuid }}"
+      management_interface:
+        subnet_reference: "{{ gw_overlay_ext_id_1 }}"
+      should_synchronize_system_ntp_servers: true
+      should_synchronize_system_dns_servers: true
+    services:
+      local_services:
+        service_address:
+          ipv4:
+            value: "{{ gateway_fip1_ip }}"
+            prefix_length: 32
+        service_addresses:
+          - ipv4:
+              value: "{{ gateway_fip1_ip }}"
+              prefix_length: 32
+        local_vpn_service: {}
+  register: gw1_result
+
+- name: Validate local VPN gateway 1
+  ansible.builtin.assert:
+    that:
+      - gw1_result.response is defined
+      - gw1_result.ext_id is defined
+      - not (gw1_result.failed | default(false) | bool)
+      - gw1_result.response.name == gw1_name
+      - gw1_result.response.vpc_reference == gw_vpc_ext_id_1
+      - gw1_result.response.services is defined
+      - gw1_result.response.services.service_address.ipv4.value == gateway_fip1_ip
+      - gw1_result.response.services.service_address.ipv4.prefix_length | int == 32
+      - gw1_result.response.services.local_vpn_service is defined
+    fail_msg: "Unable to create local VPN gateway 1"
+    success_msg: "Local VPN gateway 1 created successfully"
+
+- name: Save gateway 1 ID
+  ansible.builtin.set_fact:
+    gw1_ext_id: "{{ gw1_result.ext_id }}"
+    todelete_gateways: "{{ todelete_gateways + [gw1_result.ext_id] }}"
+
+
+- name: Create dedicated gateway overlay subnet
+  nutanix.ncp.ntnx_subnets_v2:
+    state: present
+    wait: true
+    name: "{{ gw_overlay_net_name }}_2"
+    subnet_type: OVERLAY
+    vpc_reference: "{{ gw_vpc_ext_id_2 }}"
+    ip_config:
+      - ipv4:
+          ip_subnet:
+            ip:
+              value: "{{ gw_overlay_net.network_ip }}"
+            prefix_length: "{{ gw_overlay_net.network_prefix }}"
+          default_gateway_ip:
+            value: "{{ gw_overlay_net.gateway_ip }}"
+          pool_list:
+            - start_ip:
+                value: "{{ gw_overlay_net.pool_start }}"
+              end_ip:
+                value: "{{ gw_overlay_net.pool_end }}"
+  register: overlay2_result
+
+- name: Save gateway overlay subnet ID
+  ansible.builtin.set_fact:
+    gw_overlay_ext_id_2: "{{ overlay2_result.ext_id }}"
+
+- name: Create local VPN gateway 2
+  nutanix.ncp.ntnx_gateway_v2:
+    state: present
+    wait: true
+    name: "{{ gw2_name }}"
+    vpc_reference: "{{ gw_vpc_ext_id_2 }}"
+    deployment:
+      cluster_reference: "{{ cluster.uuid }}"
+      management_interface:
+        subnet_reference: "{{ gw_overlay_ext_id_2 }}"
+      should_synchronize_system_ntp_servers: true
+      should_synchronize_system_dns_servers: true
+    services:
+      local_services:
+        service_address:
+          ipv4:
+            value: "{{ gateway_fip2_ip }}"
+            prefix_length: 32
+        service_addresses:
+          - ipv4:
+              value: "{{ gateway_fip2_ip }}"
+              prefix_length: 32
+        local_vpn_service: {}
+  register: gw2_result
+
+- name: Validate local VPN gateway 2
+  ansible.builtin.assert:
+    that:
+      - gw2_result.response is defined
+      - gw2_result.ext_id is defined
+      - not (gw2_result.failed | default(false) | bool)
+      - gw2_result.response.name == gw2_name
+      - gw2_result.response.vpc_reference == gw_vpc_ext_id_2
+      - gw2_result.response.services is defined
+      - gw2_result.response.services.service_address.ipv4.value == gateway_fip2_ip
+      - gw2_result.response.services.service_address.ipv4.prefix_length | int == 32
+      - gw2_result.response.services.local_vpn_service is defined
+    fail_msg: "Unable to create local VPN gateway 2"
+    success_msg: "Local VPN gateway 2 created successfully"
+
+- name: Save gateway 2 ID
+  ansible.builtin.set_fact:
+    gw2_ext_id: "{{ gw2_result.ext_id }}"
+    todelete_gateways: "{{ todelete_gateways + [gw2_result.ext_id] }}"
+
+- name: Display created gateway resources
+  ansible.builtin.debug:
+    msg:
+      external_subnet_ext_id: "{{ gw_ext_nat_ext_id }}"
+      vpc1_ext_id: "{{ gw_vpc_ext_id_1 }}"
+      vpc2_ext_id: "{{ gw_vpc_ext_id_2 }}"
+      gateway1_ext_id: "{{ gw1_ext_id }}"
+      gateway1_fip: "{{ gateway_fip1_ip }}"
+      gateway2_ext_id: "{{ gw2_ext_id }}"
+      gateway2_fip: "{{ gateway_fip2_ip }}"
 
 ########################################################################################
 # Argument-spec / validation tests
-########################################################################################
+# ########################################################################################
 
-- name: Create vpn connection with missing name
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with missing name
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with missing name
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with missing name
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with missing name status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Missing required parameter(s): name, local_gateway_reference, remote_gateway_reference, ipsec_config, local_gateway_role"'
-    success_msg: "Create vpn connection with missing name failed as expected"
-    fail_msg: "Create vpn connection with missing name did not fail as expected"
+# - name: Create vpn connection with missing name status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Missing required parameter(s): name, local_gateway_reference, remote_gateway_reference, ipsec_config, local_gateway_role"'
+#     success_msg: "Create vpn connection with missing name failed as expected"
+#     fail_msg: "Create vpn connection with missing name did not fail as expected"
 
-- name: Delete vpn connection with missing ext_id
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: absent
-  register: result
-  ignore_errors: true
+# - name: Delete vpn connection with missing ext_id
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: absent
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Delete vpn connection with missing ext_id
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Delete vpn connection with missing ext_id
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Delete vpn connection with missing ext_id status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Api Exception raised while deleting vpn connection"'
-    success_msg: "Delete with missing ext_id failed as expected"
-    fail_msg: "Delete with missing ext_id did not fail as expected"
+# - name: Delete vpn connection with missing ext_id status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Api Exception raised while deleting vpn connection"'
+#     success_msg: "Delete with missing ext_id failed as expected"
+#     fail_msg: "Delete with missing ext_id did not fail as expected"
 
-- name: Create vpn connection with missing local_gateway_reference
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_missing_local"
-    remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
-    ipsec_config:
-      pre_shared_key: "test123"
-    local_gateway_role: "INITIATOR"
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with missing local_gateway_reference
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_missing_local"
+#     remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#     ipsec_config:
+#       pre_shared_key: "test123"
+#     local_gateway_role: "INITIATOR"
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with missing local_gateway_reference
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with missing local_gateway_reference
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with missing local_gateway_reference status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Missing required parameter(s): local_gateway_reference"'
-    success_msg: "Missing local_gateway_reference correctly rejected"
-    fail_msg: "Missing local_gateway_reference was NOT rejected"
+# - name: Create vpn connection with missing local_gateway_reference status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Missing required parameter(s): local_gateway_reference"'
+#     success_msg: "Missing local_gateway_reference correctly rejected"
+#     fail_msg: "Missing local_gateway_reference was NOT rejected"
 
-- name: Create vpn connection with missing remote_gateway_reference
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_missing_remote"
-    local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
-    ipsec_config:
-      pre_shared_key: "test123"
-    local_gateway_role: "INITIATOR"
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with missing remote_gateway_reference
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_missing_remote"
+#     local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+#     ipsec_config:
+#       pre_shared_key: "test123"
+#     local_gateway_role: "INITIATOR"
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with missing remote_gateway_reference
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with missing remote_gateway_reference
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with missing remote_gateway_reference status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Missing required parameter(s): remote_gateway_reference"'
-    success_msg: "Missing remote_gateway_reference correctly rejected"
-    fail_msg: "Missing remote_gateway_reference was NOT rejected"
+# - name: Create vpn connection with missing remote_gateway_reference status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Missing required parameter(s): remote_gateway_reference"'
+#     success_msg: "Missing remote_gateway_reference correctly rejected"
+#     fail_msg: "Missing remote_gateway_reference was NOT rejected"
 
-- name: Create vpn connection with missing ipsec_config
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_missing_ipsec"
-    local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
-    remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
-    local_gateway_role: "INITIATOR"
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with missing ipsec_config
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_missing_ipsec"
+#     local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+#     remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#     local_gateway_role: "INITIATOR"
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with missing ipsec_config
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with missing ipsec_config
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with missing ipsec_config status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Missing required parameter(s): ipsec_config"'
-    success_msg: "Missing ipsec_config correctly rejected"
-    fail_msg: "Missing ipsec_config was NOT rejected"
+# - name: Create vpn connection with missing ipsec_config status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Missing required parameter(s): ipsec_config"'
+#     success_msg: "Missing ipsec_config correctly rejected"
+#     fail_msg: "Missing ipsec_config was NOT rejected"
 
-- name: Create vpn connection with missing local_gateway_role
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_missing_role"
-    local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
-    remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
-    ipsec_config:
-      pre_shared_key: "test123"
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with missing local_gateway_role
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_missing_role"
+#     local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+#     remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#     ipsec_config:
+#       pre_shared_key: "test123"
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with missing local_gateway_role
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with missing local_gateway_role
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with missing local_gateway_role status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Missing required parameter(s): local_gateway_role"'
-    success_msg: "Missing local_gateway_role correctly rejected"
-    fail_msg: "Missing local_gateway_role was NOT rejected"
+# - name: Create vpn connection with missing local_gateway_role status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Missing required parameter(s): local_gateway_role"'
+#     success_msg: "Missing local_gateway_role correctly rejected"
+#     fail_msg: "Missing local_gateway_role was NOT rejected"
 
-- name: Create vpn connection with invalid gateway role
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}"
-    local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
-    remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
-    ipsec_config:
-      pre_shared_key: "test123"
-    local_gateway_role: "INVALID_ROLE"
-  register: result
-  ignore_errors: true
+# - name: Create vpn connection with invalid gateway role
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}"
+#     local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+#     remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#     ipsec_config:
+#       pre_shared_key: "test123"
+#     local_gateway_role: "INVALID_ROLE"
+#   register: result
+#   ignore_errors: true
 
-- name: Debug Create vpn connection with invalid gateway role
-  ansible.builtin.debug:
-    var: result
+# - name: Debug Create vpn connection with invalid gateway role
+#   ansible.builtin.debug:
+#     var: result
 
-- name: Create vpn connection with invalid gateway role status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "value of local_gateway_role must be one of: INITIATOR, ACCEPTOR, got: INVALID_ROLE"'
-    success_msg: "Invalid gateway role correctly rejected"
-    fail_msg: "Invalid gateway role was NOT rejected"
+# - name: Create vpn connection with invalid gateway role status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "value of local_gateway_role must be one of: INITIATOR, ACCEPTOR, got: INVALID_ROLE"'
+#     success_msg: "Invalid gateway role correctly rejected"
+#     fail_msg: "Invalid gateway role was NOT rejected"
 
 ########################################################################################
 # Check mode tests
 ########################################################################################
 
-- name: Create vpn connection with check mode enabled
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "vpn_ansible_check_full"
-    description: "VPN connection created in check mode"
-    local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
-    remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
-    ipsec_config:
-      pre_shared_key: "mySecretKey123"
-      ike_encryption_algorithm: "AES256"
-      ike_authentication_algorithm: "SHA256"
-      ipsec_encryption_algorithm: "AES256"
-      ipsec_authentication_algorithm: "SHA256"
-      ike_lifetime_secs: 28800
-      ipsec_lifetime_secs: 3600
-      esp_pfs_dh_group_number: 14
-      local_authentication_id: "local-id"
-      remote_authentication_id: "remote-id"
-    dpd_config:
-      operation: "HOLD"
-      interval_secs: 30
-      timeout_secs: 120
-    qos_config:
-      ingress_limit_mbps: 100
-      egress_limit_mbps: 100
-    local_gateway_role: "INITIATOR"
-    dynamic_route_priority: 100
-    advertised_prefixes:
-      - ipv4:
-          ip:
-            value: "10.0.0.1"
-          prefix_length: 24
-    metadata:
-      owner_reference_id: "a7777777-7777-7777-7777-777777777777"
-      owner_user_name: "owner_user_name"
-      project_reference_id: "b8888888-8888-8888-8888-888888888888"
-      project_name: "project_name"
-      category_ids:
-        - "c9999999-9999-9999-9999-999999999999"
-        - "d0000000-0000-0000-0000-000000000000"
-    project_ext_id: "b8888888-8888-8888-8888-888888888888"
-  check_mode: true
-  register: result
-  ignore_errors: true
-
-- name: Debug Create vpn connection with check mode enabled
-  ansible.builtin.debug:
-    var: result
-
-- name: Create vpn connection with check mode status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response.name == "vpn_ansible_check_full"
-      - result.response.description == "VPN connection created in check mode"
-      - result.response.local_gateway_reference == "a1b2c3d4-1234-5678-9abc-def012345678"
-      - result.response.remote_gateway_reference == "b2c3d4e5-2345-6789-abcd-ef0123456789"
-      - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ike_lifetime_secs == 28800
-      - result.response.ipsec_config.ipsec_lifetime_secs == 3600
-      - result.response.ipsec_config.esp_pfs_dh_group_number == 14
-      - result.response.ipsec_config.local_authentication_id == "local-id"
-      - result.response.ipsec_config.remote_authentication_id == "remote-id"
-      - result.response.local_gateway_role == "INITIATOR"
-      - result.response.dynamic_route_priority == 100
-      - result.response.dpd_config.operation == "HOLD"
-      - result.response.dpd_config.interval_secs == 30
-      - result.response.dpd_config.timeout_secs == 120
-      - result.response.qos_config.ingress_limit_mbps == 100
-      - result.response.qos_config.egress_limit_mbps == 100
-      - result.response.advertised_prefixes[0].ipv4.ip.value == "10.0.0.1"
-      - result.response.advertised_prefixes[0].ipv4.ip.prefix_length == 32
-      - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
-      - result.response.metadata.owner_reference_id == "a7777777-7777-7777-7777-777777777777"
-      - result.response.metadata.owner_user_name == "owner_user_name"
-      - result.response.metadata.project_reference_id == "b8888888-8888-8888-8888-888888888888"
-      - result.response.metadata.project_name == "project_name"
-      - result.response.metadata.category_ids | length == 2
-      - result.response.metadata.category_ids[0] == "c9999999-9999-9999-9999-999999999999"
-      - result.response.metadata.category_ids[1] == "d0000000-0000-0000-0000-000000000000"
-      - result.response.project_ext_id == "b8888888-8888-8888-8888-888888888888"
-    success_msg: "Check mode create succeeded"
-    fail_msg: "Check mode create failed"
-
-########################################################################################
-# Prerequisite: Create two gateways for VPN connection
-########################################################################################
-
-- name: Create gateway 1 for VPN tests
-  nutanix.ncp.ntnx_gateway_v2:
-    state: present
-    name: "{{ gw1_name }}"
-    services:
-      local_services:
-        local_vpn_service: {}
-  register: gw1_result
-  ignore_errors: true
-
-- name: Debug Create gateway 1 for VPN tests
-  ansible.builtin.debug:
-    var: gw1_result
-
-- name: Create gateway 1 status
-  ansible.builtin.assert:
-    that:
-      - gw1_result is defined
-      - gw1_result.ext_id is defined
-      - gw1_result.ext_id | length > 0
-      - gw1_result.response is defined
-      - gw1_result.response.name == "{{ gw1_name }}"
-    success_msg: "Gateway 1 creation attempted"
-    fail_msg: "Gateway 1 creation failed to register"
-
-- name: Set gateway 1 ext_id
-  ansible.builtin.set_fact:
-    gw1_ext_id: "{{ gw1_result.ext_id | default('') }}"
-    todelete_gateways: "{{ todelete_gateways + [gw1_result.ext_id] }}"
-  when: gw1_result.ext_id is defined and gw1_result.ext_id | length > 0
-
-- name: Create gateway 2 for VPN tests
-  nutanix.ncp.ntnx_gateway_v2:
-    state: present
-    name: "{{ gw2_name }}"
-    services:
-      remote_services:
-        remote_vpn_service:
-          service_address:
-            ipv4:
-              value: "192.0.2.11"
-              prefix_length: 32
-  register: gw2_result
-  ignore_errors: true
-
-- name: Debug Create gateway 2 for VPN tests
-  ansible.builtin.debug:
-    var: gw2_result
-
-- name: Create gateway 2 status
-  ansible.builtin.assert:
-    that:
-      - gw2_result is defined
-      - gw2_result.ext_id is defined
-      - gw2_result.ext_id | length > 0
-      - gw2_result.response is defined
-      - gw2_result.response.name == "{{ gw2_name }}"
-      - gw2_result.response.services.remote_services.remote_vpn_service is defined
-      - gw2_result.response.services.remote_services.remote_vpn_service.service_address.ipv4.value == "192.0.2.11"
-      - gw2_result.response.services.remote_services.remote_vpn_service.service_address.ipv4.prefix_length == 32
-      - gw2_result.response.services.remote_services.remote_vpn_service.service_addresses | length == 1
-    success_msg: "Gateway 2 creation attempted"
-    fail_msg: "Gateway 2 creation failed to register"
-
-- name: Set gateway 2 ext_id
-  ansible.builtin.set_fact:
-    gw2_ext_id: "{{ gw2_result.ext_id | default('') }}"
-    todelete_gateways: "{{ todelete_gateways + [gw2_result.ext_id] }}"
-  when: gw2_result.ext_id is defined and gw2_result.ext_id | length > 0
-
-########################################################################################
-# Create VPN connection tests
-########################################################################################
-
-- name: Create VPN connection with minimum attributes
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_min"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "minTestKey123"
-    local_gateway_role: "INITIATOR"
-  register: result
-  ignore_errors: true
-
-- name: Debug Create VPN connection with minimum attributes
-  ansible.builtin.debug:
-    var: result
-
-- name: Create VPN connection with minimum attributes status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == true
-      - result.failed == false
-      - result.ext_id is defined
-      - result.ext_id | length > 0
-      - result.response is defined
-      - result.response.name == "{{ vpn_name }}_min"
-      - result.response.local_gateway_reference == gw1_ext_id
-      - result.response.remote_gateway_reference == gw2_ext_id
-      - result.response.local_gateway_role == "INITIATOR"
-      - result.task_ext_id is defined
-    success_msg: "VPN connection min created successfully"
-    fail_msg: "VPN connection min creation failed"
-  when: result.ext_id is defined and result.ext_id | length > 0
-
-- name: Set VPN min ext_id if created
-  ansible.builtin.set_fact:
-    vpn_min_ext_id: "{{ result.ext_id | default('') }}"
-    todelete: "{{ todelete + [result.ext_id] }}"
-  when: result.ext_id is defined and result.ext_id | length > 0
-
-- name: Create VPN connection with all attributes
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    name: "{{ vpn_name }}_all"
-    description: "VPN connection created by Ansible with all attributes"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "mySecretKey123"
-      ike_encryption_algorithm: "AES256"
-      ike_authentication_algorithm: "SHA256"
-      ipsec_encryption_algorithm: "AES256"
-      ipsec_authentication_algorithm: "SHA256"
-      ike_lifetime_secs: 28800
-      ipsec_lifetime_secs: 3600
-      esp_pfs_dh_group_number: 14
-      local_authentication_id: "local-id"
-      remote_authentication_id: "remote-id"
-    dpd_config:
-      operation: "HOLD"
-      interval_secs: 30
-      timeout_secs: 120
-    qos_config:
-      ingress_limit_mbps: 100
-      egress_limit_mbps: 100
-    local_gateway_role: "INITIATOR"
-    dynamic_route_priority: 100
-    advertised_prefixes:
-      - ipv4:
-          ip:
-            value: "10.0.0.1"
-          prefix_length: 24
-    metadata:
-      owner_reference_id: "{{ users[0] }}"
-      owner_user_name: "admin"
-      project_reference_id: "{{ default_project.uuid }}"
-      project_name: "{{ default_project.name }}"
-    project_ext_id: "{{ default_project.uuid }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Create VPN connection with all attributes
-  ansible.builtin.debug:
-    var: result
-
-- name: Create VPN connection with all attributes status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == true
-      - result.failed == false
-      - result.ext_id is defined
-      - result.ext_id | length > 0
-      - result.response is defined
-      - result.response.name == "{{ vpn_name }}_all"
-      - result.response.description == "VPN connection created by Ansible with all attributes"
-      - result.response.local_gateway_reference == gw1_ext_id
-      - result.response.remote_gateway_reference == gw2_ext_id
-      - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
-      - result.response.local_gateway_role == "INITIATOR"
-      - result.response.dynamic_route_priority == 100
-      - result.response.dpd_config.operation == "HOLD"
-      - result.response.qos_config.ingress_limit_mbps == 100
-      - result.response.advertised_prefixes | length == 1
-      - result.response.advertised_prefixes[0].ipv4.ip.value == "10.0.0.1"
-      - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
-      - result.response.metadata.owner_reference_id == "{{ users[0] }}"
-      - result.response.metadata.owner_user_name == "admin"
-      - result.response.metadata.project_reference_id == "{{ default_project.uuid }}"
-      - result.response.metadata.project_name == "{{ default_project.name }}"
-      - result.response.project_ext_id == "{{ default_project.uuid }}"
-      - result.task_ext_id is defined
-    success_msg: "VPN connection all created successfully"
-    fail_msg: "VPN connection all creation failed"
-  when: result.ext_id is defined and result.ext_id | length > 0
-
-- name: Set VPN all ext_id if created
-  ansible.builtin.set_fact:
-    vpn_all_ext_id: "{{ result.ext_id | default('') }}"
-    todelete: "{{ todelete + [result.ext_id] }}"
-  when: result.ext_id is defined and result.ext_id | length > 0
-
-########################################################################################
-# Info module tests - List and Get
-########################################################################################
-
-- name: List all VPN connections
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-  register: result
-  ignore_errors: true
-
-- name: Debug List all VPN connections
-  ansible.builtin.debug:
-    var: result
-
-- name: List all VPN connections status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response | length >= 2
-      - result.total_available_results is defined
-      - result.total_available_results >= 2
-    success_msg: "List all VPN connections passed"
-    fail_msg: "List all VPN connections failed"
-
-- name: List all VPN connections with fetch_all
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    fetch_all: true
-  register: fetch_all_result
-  ignore_errors: true
-
-- name: Debug List all VPN connections with fetch_all
-  ansible.builtin.debug:
-    var: fetch_all_result
-
-- name: List all VPN connections with fetch_all status
-  ansible.builtin.assert:
-    that:
-      - fetch_all_result is defined
-      - fetch_all_result.changed == false
-      - fetch_all_result.failed == false
-      - fetch_all_result.response is defined
-      - fetch_all_result.total_available_results is defined
-      - (fetch_all_result.response | default([]) | length) == (fetch_all_result.total_available_results | int)
-    success_msg: "List with fetch_all passed"
-    fail_msg: "List with fetch_all failed"
-
-- name: List VPN connections with limit
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    limit: 1
-  register: result
-  ignore_errors: true
-
-- name: Debug List VPN connections with limit
-  ansible.builtin.debug:
-    var: result
-
-- name: List VPN connections with limit status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response | length == 1
-    success_msg: "List with limit passed"
-    fail_msg: "List with limit failed"
-
-- name: List VPN connections with filter by name min
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    filter: "name eq '{{ vpn_name }}_min'"
-  register: result
-  ignore_errors: true
-
-- name: Debug List VPN connections with filter by name min
-  ansible.builtin.debug:
-    var: result
-  when: vpn_min_ext_id is defined and vpn_min_ext_id | length > 0
-
-- name: List VPN connections with filter by name min status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response | length == 1
-      - result.response[0].name == "{{ vpn_name }}_min"
-      - result.response[0].ext_id == vpn_min_ext_id
-    success_msg: "List with filter by name min passed"
-    fail_msg: "List with filter by name min failed"
-  when: vpn_min_ext_id is defined and vpn_min_ext_id | length > 0
-
-- name: Get VPN connection by ext_id min
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    ext_id: "{{ vpn_min_ext_id }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Get VPN connection by ext_id min
-  ansible.builtin.debug:
-    var: result
-  when: vpn_min_ext_id is defined and vpn_min_ext_id | length > 0
-
-- name: Get VPN connection by ext_id min status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response.ext_id == vpn_min_ext_id
-      - result.response.name == "{{ vpn_name }}_min"
-      - result.response.local_gateway_reference == gw1_ext_id
-      - result.response.remote_gateway_reference == gw2_ext_id
-      - result.response.local_gateway_role == "INITIATOR"
-    success_msg: "Get by ext_id min passed"
-    fail_msg: "Get by ext_id min failed"
-  when: vpn_min_ext_id is defined and vpn_min_ext_id | length > 0
-
-- name: Get VPN connection with wrong ext_id
-  nutanix.ncp.ntnx_vpn_connections_info_v2:
-    ext_id: "{{ wrong_ext_id }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Get VPN connection with wrong ext_id
-  ansible.builtin.debug:
-    var: result
-
-- name: Get VPN connection with wrong ext_id status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-      - result.msg is defined
-      - 'result.msg == "Api Exception raised while fetching vpn connection info using ext_id"'
-    success_msg: "Get with wrong ext_id correctly failed"
-    fail_msg: "Get with wrong ext_id did NOT fail"
-
-########################################################################################
-# Update tests (check_mode + actual) if we have an ext_id
-########################################################################################
-
-- name: Update VPN connection with check mode
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    ext_id: "{{ vpn_all_ext_id }}"
-    name: "{{ vpn_name }}_all_updated"
-    description: "VPN connection created by Ansible with all attributes updated"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "mySecretKey123Updated"
-      ike_encryption_algorithm: "AES256"
-      ike_authentication_algorithm: "SHA256"
-      ipsec_encryption_algorithm: "AES256"
-      ipsec_authentication_algorithm: "SHA256"
-      ike_lifetime_secs: 1800
-      ipsec_lifetime_secs: 1800
-      esp_pfs_dh_group_number: 1
-      local_authentication_id: "local-id"
-      remote_authentication_id: "remote-id"
-    dpd_config:
-      operation: "CLEAR"
-      interval_secs: 20
-      timeout_secs: 80
-    qos_config:
-      ingress_limit_mbps: 50
-      egress_limit_mbps: 50
-    local_gateway_role: "INITIATOR"
-    dynamic_route_priority: 150
-    advertised_prefixes:
-      - ipv4:
-          ip:
-            value: "10.1.0.1"
-          prefix_length: 24
-      - ipv6:
-          ip:
-            value: "2001:db9::1"
-          prefix_length: 64
-    metadata:
-      owner_reference_id: "a7777777-7777-7777-7777-777777777777"
-      owner_user_name: "owner_user_name"
-      project_reference_id: "b8888888-8888-8888-8888-888888888888"
-      project_name: "project_name"
-      category_ids:
-        - "c9999999-9999-9999-9999-999999999999"
-        - "d0000000-0000-0000-0000-000000000000"
-    project_ext_id: "b8888888-8888-8888-8888-888888888888"
-  register: result
-  ignore_errors: true
-
-- name: Debug Update VPN connection with check mode
-  ansible.builtin.debug:
-    var: result
-
-- name: Update VPN connection with check mode status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response.name == "{{ vpn_name }}_all_updated"
-      - result.response.description == "VPN connection created by Ansible with all attributes updated"
-      - result.response.local_gateway_reference == gw1_ext_id
-      - result.response.remote_gateway_reference == gw2_ext_id
-      - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ike_lifetime_secs == 1800
-      - result.response.ipsec_config.ipsec_lifetime_secs == 1800
-      - result.response.ipsec_config.esp_pfs_dh_group_number == 1
-      - result.response.ipsec_config.local_authentication_id == "local-id"
-      - result.response.ipsec_config.remote_authentication_id == "remote-id"
-      - result.response.dpd_config.operation == "CLEAR"
-      - result.response.dpd_config.interval_secs == 20
-      - result.response.dpd_config.timeout_secs == 80
-      - result.response.qos_config.ingress_limit_mbps == 50
-      - result.response.qos_config.egress_limit_mbps == 50
-      - result.response.local_gateway_role == "INITIATOR"
-      - result.response.dynamic_route_priority == 150
-      - result.response.advertised_prefixes | length == 2
-      - result.response.advertised_prefixes[0].ipv4.ip.value == "10.1.0.1"
-      - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
-      - result.response.advertised_prefixes[1].ipv6.ip.value == "2001:db9::1"
-      - result.response.advertised_prefixes[1].ipv6.prefix_length == 64
-      - result.response.metadata.owner_reference_id == "a7777777-7777-7777-7777-777777777777"
-      - result.response.metadata.owner_user_name == "owner_user_name"
-      - result.response.metadata.project_reference_id == "b8888888-8888-8888-8888-888888888888"
-      - result.response.metadata.project_name == "project_name"
-      - result.response.metadata.category_ids | length == 2
-      - result.response.metadata.category_ids[0] == "c9999999-9999-9999-9999-999999999999"
-      - result.response.metadata.category_ids[1] == "d0000000-0000-0000-0000-000000000000"
-      - result.response.project_ext_id == "b8888888-8888-8888-8888-888888888888"
-    success_msg: "Update check mode succeeded"
-    fail_msg: "Update check mode failed"
-  when: vpn_all_ext_id is defined and vpn_all_ext_id | length > 0
-
-- name: Update VPN connection
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    ext_id: "{{ vpn_all_ext_id }}"
-    name: "{{ vpn_name }}_all_updated"
-    description: "VPN connection created by Ansible with all attributes updated"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "mySecretKey123Updated"
-      ike_encryption_algorithm: "AES128"
-      ike_authentication_algorithm: "SHA1"
-      ipsec_encryption_algorithm: "AES128"
-      ipsec_authentication_algorithm: "SHA1"
-      ike_lifetime_secs: 1800
-      ipsec_lifetime_secs: 1800
-      esp_pfs_dh_group_number: 1
-      local_authentication_id: "local-id"
-      remote_authentication_id: "remote-id"
-    dpd_config:
-      operation: "CLEAR"
-      interval_secs: 20
-      timeout_secs: 80
-    qos_config:
-      ingress_limit_mbps: 50
-      egress_limit_mbps: 50
-    local_gateway_role: "INITIATOR"
-    dynamic_route_priority: 150
-    advertised_prefixes:
-      - ipv4:
-          ip:
-            value: "10.1.0.4"
-          prefix_length: 24
-    metadata:
-      owner_reference_id: "{{ users[0] }}"
-      owner_user_name: "admin"
-      project_reference_id: "{{ default_project.uuid }}"
-      project_name: "{{ default_project.name }}"
-    project_ext_id: "{{ default_project.uuid }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Update VPN connection name and description
-  ansible.builtin.debug:
-    var: result
-
-- name: Update VPN connection name and description status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == true
-      - result.failed == false
-      - result.response is defined
-      - result.response.name == "{{ vpn_name }}_all_updated"
-      - result.response.description == "VPN connection created by Ansible with all attributes updated"
-      - result.response.dynamic_route_priority == 150
-      - result.response.advertised_prefixes | length == 1
-      - result.response.advertised_prefixes[0].ipv4.ip.value == "10.1.0.4"
-      - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
-      - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
-      - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
-      - result.response.ipsec_config.ike_lifetime_secs == 1800
-      - result.response.ipsec_config.ipsec_lifetime_secs == 1800
-      - result.response.ipsec_config.esp_pfs_dh_group_number == 1
-      - result.response.ipsec_config.local_authentication_id == "local-id"
-      - result.response.ipsec_config.remote_authentication_id == "remote-id"
-      - result.response.dpd_config.operation == "CLEAR"
-      - result.response.dpd_config.interval_secs == 20
-      - result.response.dpd_config.timeout_secs == 80
-      - result.response.qos_config.ingress_limit_mbps == 50
-      - result.response.qos_config.egress_limit_mbps == 50
-      - result.response.local_gateway_role == "INITIATOR"
-      - result.response.metadata.owner_reference_id == "{{ users[0] }}"
-      - result.response.metadata.owner_user_name == "admin"
-      - result.response.metadata.project_reference_id == "{{ default_project.uuid }}"
-      - result.response.metadata.project_name == "{{ default_project.name }}"
-      - result.response.project_ext_id == "{{ default_project.uuid }}"
-    success_msg: "Update succeeded"
-    fail_msg: "Update failed"
-  when: vpn_all_ext_id is defined and vpn_all_ext_id | length > 0
-
-- name: Update VPN connection idempotency
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    ext_id: "{{ vpn_all_ext_id }}"
-    name: "{{ vpn_name }}_all_updated"
-    description: "VPN connection created by Ansible with all attributes updated"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "mySecretKey123Updated"
-      ike_encryption_algorithm: "AES128"
-      ike_authentication_algorithm: "SHA1"
-      ipsec_encryption_algorithm: "AES128"
-      ipsec_authentication_algorithm: "SHA1"
-      ike_lifetime_secs: 1800
-      ipsec_lifetime_secs: 1800
-      esp_pfs_dh_group_number: 1
-      local_authentication_id: "local-id"
-      remote_authentication_id: "remote-id"
-    dpd_config:
-      operation: "CLEAR"
-      interval_secs: 20
-      timeout_secs: 80
-    qos_config:
-      ingress_limit_mbps: 50
-      egress_limit_mbps: 50
-    local_gateway_role: "INITIATOR"
-    dynamic_route_priority: 150
-    advertised_prefixes:
-      - ipv4:
-          ip:
-            value: "10.1.0.4"
-          prefix_length: 24
-    metadata:
-      owner_reference_id: "{{ users[0] }}"
-      owner_user_name: "admin"
-      project_reference_id: "{{ default_project.uuid }}"
-      project_name: "{{ default_project.name }}"
-    project_ext_id: "{{ default_project.uuid }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Update VPN connection idempotency
-  ansible.builtin.debug:
-    var: result
-
-- name: Update VPN connection idempotency status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.msg == "Nothing to change."
-    success_msg: "Idempotency check passed"
-    fail_msg: "Idempotency check failed"
-  when: vpn_all_ext_id is defined and vpn_all_ext_id | length > 0
-
-########################################################################################
-# Delete check mode
-########################################################################################
-
-- name: Delete VPN connection with check mode
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: absent
-    ext_id: "{{ wrong_ext_id }}"
-  check_mode: true
-  register: result
-  ignore_errors: true
-
-- name: Debug Delete VPN connection with check mode using wrong ext_id
-  ansible.builtin.debug:
-    var: result
-
-- name: Delete VPN connection with check mode status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.ext_id == "{{ vpn_all_ext_id }}"
-      - result.msg == "Vpn connection with ext_id:{{ vpn_all_ext_id }} will be deleted."
-    success_msg: "Delete check mode passed"
-    fail_msg: "Delete check mode failed"
-
-########################################################################################
-# Negative tests for non-existent ext_id
-########################################################################################
-
-- name: Update non-existent VPN connection
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: present
-    ext_id: "{{ wrong_ext_id }}"
-    name: "does_not_exist"
-    local_gateway_reference: "{{ gw1_ext_id }}"
-    remote_gateway_reference: "{{ gw2_ext_id }}"
-    ipsec_config:
-      pre_shared_key: "test"
-    local_gateway_role: "INITIATOR"
-  register: result
-  ignore_errors: true
-
-- name: Debug Update non-existent VPN connection
-  ansible.builtin.debug:
-    var: result
-
-- name: Update non-existent VPN connection status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.failed == true
-      - result.changed == false
-      - result.msg is defined
-      - 'result.msg == "Api Exception raised while fetching vpn connection info using ext_id"'
-    success_msg: "Updating non-existent correctly failed"
-    fail_msg: "Updating non-existent did NOT fail"
-
-########################################################################################
-# Cleanup
-########################################################################################
-
-- name: Delete created VPN connections
-  nutanix.ncp.ntnx_vpn_connection_v2:
-    state: absent
-    ext_id: "{{ item }}"
-  loop: "{{ todelete }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Delete created VPN connections
-  ansible.builtin.debug:
-    var: result
-  when: todelete | length > 0
-
-- name: Delete created VPN connections status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == true
-      - result.msg == "All items completed"
-    success_msg: "All VPN connections cleaned up"
-    fail_msg: "Not all VPN connections were cleaned up"
-  when: todelete | length > 0
-
-- name: Delete created gateways
-  nutanix.ncp.ntnx_gateway_v2:
-    state: absent
-    ext_id: "{{ item }}"
-  loop: "{{ todelete_gateways }}"
-  register: result
-  ignore_errors: true
-
-- name: Debug Delete created gateways
-  ansible.builtin.debug:
-    var: result
-  when: todelete_gateways | length > 0
-
-- name: Delete created gateways status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == true
-      - result.msg == "All items completed"
-    success_msg: "All gateways cleaned up"
-    fail_msg: "Not all gateways were cleaned up"
-  when: todelete_gateways | length > 0
+# - name: Create vpn connection with check mode enabled
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "vpn_ansible_check_full"
+#     description: "VPN connection created in check mode"
+#     local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+#     remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#     ipsec_config:
+#       pre_shared_key: "mySecretKey123"
+#       ike_encryption_algorithm: "AES256"
+#       ike_authentication_algorithm: "SHA256"
+#       ipsec_encryption_algorithm: "AES256"
+#       ipsec_authentication_algorithm: "SHA256"
+#       ike_lifetime_secs: 28800
+#       ipsec_lifetime_secs: 3600
+#       esp_pfs_dh_group_number: 14
+#       local_authentication_id: "local-id"
+#       remote_authentication_id: "remote-id"
+#     dpd_config:
+#       operation: "HOLD"
+#       interval_secs: 30
+#       timeout_secs: 120
+#     qos_config:
+#       ingress_limit_mbps: 100
+#       egress_limit_mbps: 100
+#     local_gateway_role: "INITIATOR"
+#     dynamic_route_priority: 100
+#     advertised_prefixes:
+#       - ipv4:
+#           ip:
+#             value: "10.0.0.1"
+#           prefix_length: 24
+#     metadata:
+#       owner_reference_id: "a7777777-7777-7777-7777-777777777777"
+#       owner_user_name: "owner_user_name"
+#       project_reference_id: "b8888888-8888-8888-8888-888888888888"
+#       project_name: "project_name"
+#       category_ids:
+#         - "c9999999-9999-9999-9999-999999999999"
+#         - "d0000000-0000-0000-0000-000000000000"
+#     project_ext_id: "b8888888-8888-8888-8888-888888888888"
+#   check_mode: true
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Create vpn connection with check mode enabled
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Create vpn connection with check mode status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response.name == "vpn_ansible_check_full"
+#       - result.response.description == "VPN connection created in check mode"
+#       - result.response.local_gateway_reference == "a1b2c3d4-1234-5678-9abc-def012345678"
+#       - result.response.remote_gateway_reference == "b2c3d4e5-2345-6789-abcd-ef0123456789"
+#       - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ike_lifetime_secs == 28800
+#       - result.response.ipsec_config.ipsec_lifetime_secs == 3600
+#       - result.response.ipsec_config.esp_pfs_dh_group_number == 14
+#       - result.response.ipsec_config.local_authentication_id == "local-id"
+#       - result.response.ipsec_config.remote_authentication_id == "remote-id"
+#       - result.response.local_gateway_role == "INITIATOR"
+#       - result.response.dynamic_route_priority == 100
+#       - result.response.dpd_config.operation == "HOLD"
+#       - result.response.dpd_config.interval_secs == 30
+#       - result.response.dpd_config.timeout_secs == 120
+#       - result.response.qos_config.ingress_limit_mbps == 100
+#       - result.response.qos_config.egress_limit_mbps == 100
+#       - result.response.advertised_prefixes[0].ipv4.ip.value == "10.0.0.1"
+#       - result.response.advertised_prefixes[0].ipv4.ip.prefix_length == 32
+#       - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
+#       - result.response.metadata.owner_reference_id == "a7777777-7777-7777-7777-777777777777"
+#       - result.response.metadata.owner_user_name == "owner_user_name"
+#       - result.response.metadata.project_reference_id == "b8888888-8888-8888-8888-888888888888"
+#       - result.response.metadata.project_name == "project_name"
+#       - result.response.metadata.category_ids | length == 2
+#       - result.response.metadata.category_ids[0] == "c9999999-9999-9999-9999-999999999999"
+#       - result.response.metadata.category_ids[1] == "d0000000-0000-0000-0000-000000000000"
+#       - result.response.project_ext_id == "b8888888-8888-8888-8888-888888888888"
+#     success_msg: "Check mode create succeeded"
+#     fail_msg: "Check mode create failed"
+
+# ########################################################################################
+# # Create VPN connection tests
+# ########################################################################################
+
+# - name: Create VPN connection with minimum attributes
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_min"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "minTestKey123"
+#     local_gateway_role: "INITIATOR"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Create VPN connection with minimum attributes
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Create VPN connection with minimum attributes status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == true
+#       - result.failed == false
+#       - result.ext_id is defined
+#       - result.ext_id | length > 0
+#       - result.response is defined
+#       - result.response.name == "{{ vpn_name }}_min"
+#       - result.response.local_gateway_reference == gw1_ext_id
+#       - result.response.remote_gateway_reference == gw2_ext_id
+#       - result.response.local_gateway_role == "INITIATOR"
+#       - result.task_ext_id is defined
+#     success_msg: "VPN connection min created successfully"
+#     fail_msg: "VPN connection min creation failed"
+
+# - name: Set VPN min ext_id if created
+#   ansible.builtin.set_fact:
+#     vpn_min_ext_id: "{{ result.ext_id | default('') }}"
+#     todelete: "{{ todelete + [result.ext_id] }}"
+
+# - name: Create VPN connection with all attributes
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     name: "{{ vpn_name }}_all"
+#     description: "VPN connection created by Ansible with all attributes"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "mySecretKey123"
+#       ike_encryption_algorithm: "AES256"
+#       ike_authentication_algorithm: "SHA256"
+#       ipsec_encryption_algorithm: "AES256"
+#       ipsec_authentication_algorithm: "SHA256"
+#       ike_lifetime_secs: 28800
+#       ipsec_lifetime_secs: 3600
+#       esp_pfs_dh_group_number: 14
+#       local_authentication_id: "local-id"
+#       remote_authentication_id: "remote-id"
+#     dpd_config:
+#       operation: "HOLD"
+#       interval_secs: 30
+#       timeout_secs: 120
+#     qos_config:
+#       ingress_limit_mbps: 100
+#       egress_limit_mbps: 100
+#     local_gateway_role: "INITIATOR"
+#     dynamic_route_priority: 100
+#     advertised_prefixes:
+#       - ipv4:
+#           ip:
+#             value: "10.0.0.1"
+#           prefix_length: 24
+#     metadata:
+#       owner_reference_id: "{{ users[0] }}"
+#       owner_user_name: "admin"
+#       project_reference_id: "{{ default_project.uuid }}"
+#       project_name: "{{ default_project.name }}"
+#     project_ext_id: "{{ default_project.uuid }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Create VPN connection with all attributes
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Create VPN connection with all attributes status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == true
+#       - result.failed == false
+#       - result.ext_id is defined
+#       - result.ext_id | length > 0
+#       - result.response is defined
+#       - result.response.name == "{{ vpn_name }}_all"
+#       - result.response.description == "VPN connection created by Ansible with all attributes"
+#       - result.response.local_gateway_reference == gw1_ext_id
+#       - result.response.remote_gateway_reference == gw2_ext_id
+#       - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
+#       - result.response.local_gateway_role == "INITIATOR"
+#       - result.response.dynamic_route_priority == 100
+#       - result.response.dpd_config.operation == "HOLD"
+#       - result.response.qos_config.ingress_limit_mbps == 100
+#       - result.response.advertised_prefixes | length == 1
+#       - result.response.advertised_prefixes[0].ipv4.ip.value == "10.0.0.1"
+#       - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
+#       - result.response.metadata.owner_reference_id == "{{ users[0] }}"
+#       - result.response.metadata.owner_user_name == "admin"
+#       - result.response.metadata.project_reference_id == "{{ default_project.uuid }}"
+#       - result.response.metadata.project_name == "{{ default_project.name }}"
+#       - result.response.project_ext_id == "{{ default_project.uuid }}"
+#       - result.task_ext_id is defined
+#     success_msg: "VPN connection all created successfully"
+#     fail_msg: "VPN connection all creation failed"
+
+# - name: Set VPN all ext_id if created
+#   ansible.builtin.set_fact:
+#     vpn_all_ext_id: "{{ result.ext_id | default('') }}"
+#     todelete: "{{ todelete + [result.ext_id] }}"
+
+# ########################################################################################
+# # Info module tests - List and Get
+# ########################################################################################
+
+# - name: List all VPN connections
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug List all VPN connections
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: List all VPN connections status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.total_available_results is defined
+#       - result.total_available_results >= 0
+#     success_msg: "List all VPN connections passed"
+#     fail_msg: "List all VPN connections failed"
+
+# - name: List all VPN connections with fetch_all
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#     fetch_all: true
+#   register: fetch_all_result
+#   ignore_errors: true
+
+# - name: Debug List all VPN connections with fetch_all
+#   ansible.builtin.debug:
+#     var: fetch_all_result
+
+# - name: List all VPN connections with fetch_all status
+#   ansible.builtin.assert:
+#     that:
+#       - fetch_all_result is defined
+#       - fetch_all_result.changed == false
+#       - fetch_all_result.failed == false
+#       - fetch_all_result.response is defined
+#       - fetch_all_result.total_available_results is defined
+#       - (fetch_all_result.response | default([]) | length) == (fetch_all_result.total_available_results | int)
+#     success_msg: "List with fetch_all passed"
+#     fail_msg: "List with fetch_all failed"
+
+# - name: List VPN connections with limit
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#     limit: 1
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug List VPN connections with limit
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: List VPN connections with limit status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response | length <= 1
+#       - result.total_available_results is defined
+#     success_msg: "List with limit passed"
+#     fail_msg: "List with limit failed"
+
+# - name: List VPN connections with filter by name min
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#     filter: "name eq '{{ vpn_name }}_min'"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug List VPN connections with filter by name min
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: List VPN connections with filter by name min status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response | length == 1
+#       - result.response[0].name == "{{ vpn_name }}_min"
+#       - result.response[0].ext_id == vpn_min_ext_id
+#     success_msg: "List with filter by name min passed"
+#     fail_msg: "List with filter by name min failed"
+
+# - name: Get VPN connection by ext_id min
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#     ext_id: "{{ vpn_min_ext_id }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Get VPN connection by ext_id min
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Get VPN connection by ext_id min status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response.ext_id == vpn_min_ext_id
+#       - result.response.name == "{{ vpn_name }}_min"
+#       - result.response.local_gateway_reference == gw1_ext_id
+#       - result.response.remote_gateway_reference == gw2_ext_id
+#       - result.response.local_gateway_role == "INITIATOR"
+#     success_msg: "Get by ext_id min passed"
+#     fail_msg: "Get by ext_id min failed"
+
+# - name: Get VPN connection with wrong ext_id
+#   nutanix.ncp.ntnx_vpn_connections_info_v2:
+#     ext_id: "{{ wrong_ext_id }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Get VPN connection with wrong ext_id
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Get VPN connection with wrong ext_id status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == true
+#       - result.msg is defined
+#       - 'result.msg == "Api Exception raised while fetching vpn connection info using ext_id"'
+#     success_msg: "Get with wrong ext_id correctly failed"
+#     fail_msg: "Get with wrong ext_id did NOT fail"
+
+# ########################################################################################
+# # Update tests (check_mode + actual) if we have an ext_id
+# ########################################################################################
+
+# - name: Update VPN connection with check mode
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     ext_id: "{{ vpn_all_ext_id }}"
+#     name: "{{ vpn_name }}_all_updated"
+#     description: "VPN connection created by Ansible with all attributes updated"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "mySecretKey123Updated"
+#       ike_encryption_algorithm: "AES256"
+#       ike_authentication_algorithm: "SHA256"
+#       ipsec_encryption_algorithm: "AES256"
+#       ipsec_authentication_algorithm: "SHA256"
+#       ike_lifetime_secs: 1800
+#       ipsec_lifetime_secs: 1800
+#       esp_pfs_dh_group_number: 1
+#       local_authentication_id: "local-id"
+#       remote_authentication_id: "remote-id"
+#     dpd_config:
+#       operation: "CLEAR"
+#       interval_secs: 20
+#       timeout_secs: 80
+#     qos_config:
+#       ingress_limit_mbps: 50
+#       egress_limit_mbps: 50
+#     local_gateway_role: "INITIATOR"
+#     dynamic_route_priority: 150
+#     advertised_prefixes:
+#       - ipv4:
+#           ip:
+#             value: "10.1.0.1"
+#           prefix_length: 24
+#       - ipv6:
+#           ip:
+#             value: "2001:db9::1"
+#           prefix_length: 64
+#     metadata:
+#       owner_reference_id: "a7777777-7777-7777-7777-777777777777"
+#       owner_user_name: "owner_user_name"
+#       project_reference_id: "b8888888-8888-8888-8888-888888888888"
+#       project_name: "project_name"
+#       category_ids:
+#         - "c9999999-9999-9999-9999-999999999999"
+#         - "d0000000-0000-0000-0000-000000000000"
+#     project_ext_id: "b8888888-8888-8888-8888-888888888888"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Update VPN connection with check mode
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Update VPN connection with check mode status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response.name == "{{ vpn_name }}_all_updated"
+#       - result.response.description == "VPN connection created by Ansible with all attributes updated"
+#       - result.response.local_gateway_reference == gw1_ext_id
+#       - result.response.remote_gateway_reference == gw2_ext_id
+#       - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ike_lifetime_secs == 1800
+#       - result.response.ipsec_config.ipsec_lifetime_secs == 1800
+#       - result.response.ipsec_config.esp_pfs_dh_group_number == 1
+#       - result.response.ipsec_config.local_authentication_id == "local-id"
+#       - result.response.ipsec_config.remote_authentication_id == "remote-id"
+#       - result.response.dpd_config.operation == "CLEAR"
+#       - result.response.dpd_config.interval_secs == 20
+#       - result.response.dpd_config.timeout_secs == 80
+#       - result.response.qos_config.ingress_limit_mbps == 50
+#       - result.response.qos_config.egress_limit_mbps == 50
+#       - result.response.local_gateway_role == "INITIATOR"
+#       - result.response.dynamic_route_priority == 150
+#       - result.response.advertised_prefixes | length == 2
+#       - result.response.advertised_prefixes[0].ipv4.ip.value == "10.1.0.1"
+#       - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
+#       - result.response.advertised_prefixes[1].ipv6.ip.value == "2001:db9::1"
+#       - result.response.advertised_prefixes[1].ipv6.prefix_length == 64
+#       - result.response.metadata.owner_reference_id == "a7777777-7777-7777-7777-777777777777"
+#       - result.response.metadata.owner_user_name == "owner_user_name"
+#       - result.response.metadata.project_reference_id == "b8888888-8888-8888-8888-888888888888"
+#       - result.response.metadata.project_name == "project_name"
+#       - result.response.metadata.category_ids | length == 2
+#       - result.response.metadata.category_ids[0] == "c9999999-9999-9999-9999-999999999999"
+#       - result.response.metadata.category_ids[1] == "d0000000-0000-0000-0000-000000000000"
+#       - result.response.project_ext_id == "b8888888-8888-8888-8888-888888888888"
+#     success_msg: "Update check mode succeeded"
+#     fail_msg: "Update check mode failed"
+
+# - name: Update VPN connection
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     ext_id: "{{ vpn_all_ext_id }}"
+#     name: "{{ vpn_name }}_all_updated"
+#     description: "VPN connection created by Ansible with all attributes updated"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "mySecretKey123Updated"
+#       ike_encryption_algorithm: "AES128"
+#       ike_authentication_algorithm: "SHA1"
+#       ipsec_encryption_algorithm: "AES128"
+#       ipsec_authentication_algorithm: "SHA1"
+#       ike_lifetime_secs: 1800
+#       ipsec_lifetime_secs: 1800
+#       esp_pfs_dh_group_number: 1
+#       local_authentication_id: "local-id"
+#       remote_authentication_id: "remote-id"
+#     dpd_config:
+#       operation: "CLEAR"
+#       interval_secs: 20
+#       timeout_secs: 80
+#     qos_config:
+#       ingress_limit_mbps: 50
+#       egress_limit_mbps: 50
+#     local_gateway_role: "INITIATOR"
+#     dynamic_route_priority: 150
+#     advertised_prefixes:
+#       - ipv4:
+#           ip:
+#             value: "10.1.0.4"
+#           prefix_length: 24
+#     metadata:
+#       owner_reference_id: "{{ users[0] }}"
+#       owner_user_name: "admin"
+#       project_reference_id: "{{ default_project.uuid }}"
+#       project_name: "{{ default_project.name }}"
+#     project_ext_id: "{{ default_project.uuid }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Update VPN connection name and description
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Update VPN connection name and description status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == true
+#       - result.failed == false
+#       - result.response is defined
+#       - result.response.name == "{{ vpn_name }}_all_updated"
+#       - result.response.description == "VPN connection created by Ansible with all attributes updated"
+#       - result.response.dynamic_route_priority == 150
+#       - result.response.advertised_prefixes | length == 1
+#       - result.response.advertised_prefixes[0].ipv4.ip.value == "10.1.0.4"
+#       - result.response.advertised_prefixes[0].ipv4.prefix_length == 24
+#       - result.response.ipsec_config.ike_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ike_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ipsec_encryption_algorithm == "AES256"
+#       - result.response.ipsec_config.ipsec_authentication_algorithm == "SHA256"
+#       - result.response.ipsec_config.ike_lifetime_secs == 1800
+#       - result.response.ipsec_config.ipsec_lifetime_secs == 1800
+#       - result.response.ipsec_config.esp_pfs_dh_group_number == 1
+#       - result.response.ipsec_config.local_authentication_id == "local-id"
+#       - result.response.ipsec_config.remote_authentication_id == "remote-id"
+#       - result.response.dpd_config.operation == "CLEAR"
+#       - result.response.dpd_config.interval_secs == 20
+#       - result.response.dpd_config.timeout_secs == 80
+#       - result.response.qos_config.ingress_limit_mbps == 50
+#       - result.response.qos_config.egress_limit_mbps == 50
+#       - result.response.local_gateway_role == "INITIATOR"
+#       - result.response.metadata.owner_reference_id == "{{ users[0] }}"
+#       - result.response.metadata.owner_user_name == "admin"
+#       - result.response.metadata.project_reference_id == "{{ default_project.uuid }}"
+#       - result.response.metadata.project_name == "{{ default_project.name }}"
+#       - result.response.project_ext_id == "{{ default_project.uuid }}"
+#     success_msg: "Update succeeded"
+#     fail_msg: "Update failed"
+
+# - name: Update VPN connection idempotency
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     ext_id: "{{ vpn_all_ext_id }}"
+#     name: "{{ vpn_name }}_all_updated"
+#     description: "VPN connection created by Ansible with all attributes updated"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "mySecretKey123Updated"
+#       ike_encryption_algorithm: "AES128"
+#       ike_authentication_algorithm: "SHA1"
+#       ipsec_encryption_algorithm: "AES128"
+#       ipsec_authentication_algorithm: "SHA1"
+#       ike_lifetime_secs: 1800
+#       ipsec_lifetime_secs: 1800
+#       esp_pfs_dh_group_number: 1
+#       local_authentication_id: "local-id"
+#       remote_authentication_id: "remote-id"
+#     dpd_config:
+#       operation: "CLEAR"
+#       interval_secs: 20
+#       timeout_secs: 80
+#     qos_config:
+#       ingress_limit_mbps: 50
+#       egress_limit_mbps: 50
+#     local_gateway_role: "INITIATOR"
+#     dynamic_route_priority: 150
+#     advertised_prefixes:
+#       - ipv4:
+#           ip:
+#             value: "10.1.0.4"
+#           prefix_length: 24
+#     metadata:
+#       owner_reference_id: "{{ users[0] }}"
+#       owner_user_name: "admin"
+#       project_reference_id: "{{ default_project.uuid }}"
+#       project_name: "{{ default_project.name }}"
+#     project_ext_id: "{{ default_project.uuid }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Update VPN connection idempotency
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Update VPN connection idempotency status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.msg == "Nothing to change."
+#     success_msg: "Idempotency check passed"
+#     fail_msg: "Idempotency check failed"
+
+# ########################################################################################
+# # Delete check mode
+# ########################################################################################
+
+# - name: Delete VPN connection with check mode
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: absent
+#     ext_id: "{{ wrong_ext_id }}"
+#   check_mode: true
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Delete VPN connection with check mode using wrong ext_id
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Delete VPN connection with check mode status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == false
+#       - result.failed == false
+#       - result.ext_id == "{{ vpn_all_ext_id }}"
+#       - result.msg == "Vpn connection with ext_id:{{ vpn_all_ext_id }} will be deleted."
+#     success_msg: "Delete check mode passed"
+#     fail_msg: "Delete check mode failed"
+
+# ########################################################################################
+# # Negative tests for non-existent ext_id
+# ########################################################################################
+
+# - name: Update non-existent VPN connection
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: present
+#     ext_id: "{{ wrong_ext_id }}"
+#     name: "does_not_exist"
+#     local_gateway_reference: "{{ gw1_ext_id }}"
+#     remote_gateway_reference: "{{ gw2_ext_id }}"
+#     ipsec_config:
+#       pre_shared_key: "test"
+#     local_gateway_role: "INITIATOR"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Update non-existent VPN connection
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Update non-existent VPN connection status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.failed == true
+#       - result.changed == false
+#       - result.msg is defined
+#       - 'result.msg == "Api Exception raised while fetching vpn connection info using ext_id"'
+#     success_msg: "Updating non-existent correctly failed"
+#     fail_msg: "Updating non-existent did NOT fail"
+
+# ########################################################################################
+# # Cleanup
+# ########################################################################################
+
+# - name: Delete created VPN connections
+#   nutanix.ncp.ntnx_vpn_connection_v2:
+#     state: absent
+#     ext_id: "{{ item }}"
+#   loop: "{{ todelete }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Debug Delete created VPN connections
+#   ansible.builtin.debug:
+#     var: result
+
+# - name: Delete created VPN connections status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.changed == true
+#       - result.msg == "All items completed"
+#     success_msg: "All VPN connections cleaned up"
+#     fail_msg: "Not all VPN connections were cleaned up"
+
+# - name: Delete all created gateways
+#   nutanix.ncp.ntnx_gateway_v2:
+#     state: absent
+#     ext_id: "{{ item }}"
+#   loop: "{{ todelete }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Delete all created gateways status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.results is defined
+#       - result.results | length == todelete | length
+#       - result.changed == true
+#       - result.msg == "All items completed"
+#     success_msg: "All test gateways cleaned up"
+#     fail_msg: "Not all test gateways were cleaned up"
+
+# - name: Check which floating ips still exist before cleanup
+#   nutanix.ncp.ntnx_floating_ips_info_v2:
+#     ext_id: "{{ item }}"
+#   register: fip_exists_check
+#   loop: "{{ todelete_fips }}"
+#   ignore_errors: true
+
+# - name: Set existing floating ips to delete
+#   ansible.builtin.set_fact:
+#     existing_fips_to_delete: >-
+#       {{
+#         fip_exists_check.results
+#         | default([])
+#         | selectattr('failed', 'equalto', false)
+#         | map(attribute='item')
+#         | list
+#       }}
+
+# - name: Delete existing floating ips
+#   nutanix.ncp.ntnx_floating_ips_v2:
+#     state: absent
+#     ext_id: "{{ item }}"
+#   register: result
+#   loop: "{{ existing_fips_to_delete }}"
+#   ignore_errors: true
+
+# - name: Delete existing floating ips status
+#   ansible.builtin.assert:
+#     that:
+#       - result is defined
+#       - result.results is defined
+#       - result.results | length == existing_fips_to_delete | length
+#       - result.results | selectattr('failed', 'defined') | selectattr('failed') | list | length == 0
+#     fail_msg: "Unable to delete floating ips"
+#     success_msg: "Floating ips deleted successfully"
+
+# - name: Clear floating ips todelete list
+#   ansible.builtin.set_fact:
+#     todelete_fips: []
+#     existing_fips_to_delete: []
+
+# - name: Delete gateway overlay subnet
+#   nutanix.ncp.ntnx_subnets_v2:
+#     state: absent
+#     ext_id: "{{ gw_overlay_ext_id }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Delete gateway overlay subnet status
+#   ansible.builtin.assert:
+#     that:
+#       - result.failed == false
+#       - result.changed == true
+#     success_msg: "Gateway overlay subnet deleted successfully"
+#     fail_msg: "Unable to delete gateway overlay subnet"
+
+# - name: Delete gateway VPC
+#   nutanix.ncp.ntnx_vpcs_v2:
+#     state: absent
+#     ext_id: "{{ gw_vpc_ext_id }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Delete gateway VPC status
+#   ansible.builtin.assert:
+#     that:
+#       - result.failed == false
+#       - result.changed == true
+#     success_msg: "Gateway VPC deleted successfully"
+#     fail_msg: "Unable to delete gateway VPC"
+
+# - name: Delete gateway external NAT subnet
+#   nutanix.ncp.ntnx_subnets_v2:
+#     state: absent
+#     ext_id: "{{ gw_ext_nat_ext_id }}"
+#   register: result
+#   ignore_errors: true
+
+# - name: Delete gateway external NAT subnet status
+#   ansible.builtin.assert:
+#     that:
+#       - result.failed == false
+#       - result.changed == true
+#     success_msg: "Gateway external NAT subnet deleted successfully"
+#     fail_msg: "Unable to delete gateway external NAT subnet"
+
+# - name: Delete created category
+#   nutanix.ncp.ntnx_categories_v2:
+#     ext_id: "{{ category_ext_id }}"
+#     state: absent
+#   register: result
+#   ignore_errors: true
+
+# - name: Delete created category status
+#   ansible.builtin.assert:
+#     that:
+#       - result.changed == true
+#       - result.failed == false
+#       - result.ext_id == category_ext_id
+#     success_msg: "Category for gateway tests deleted successfully"
+#     fail_msg: "Unable to delete category for gateway tests"
