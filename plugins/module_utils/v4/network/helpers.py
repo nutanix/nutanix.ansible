@@ -210,3 +210,23 @@ def get_gateway(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching gateway info using ext_id",
         )
+
+
+def get_vpn_connection(module, api_instance, ext_id):
+    """
+    This method will return vpn connection info using its ext_id
+    Args:
+        module: Ansible module
+        api_instance: VpnConnectionsApi instance from ntnx_networking_py_client sdk
+        ext_id (str): vpn connection external ID
+    return:
+        info (object): vpn connection info
+    """
+    try:
+        return api_instance.get_vpn_connection_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching vpn connection info using ext_id",
+        )

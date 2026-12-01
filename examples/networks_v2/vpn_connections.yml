@@ -1,0 +1,117 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create VPN connection
+# 2. Update VPN connection
+# 3. Get VPN connection using ext_id
+# 4. List all VPN connections
+# 5. List VPN connections with filter
+# 6. List VPN connections with limit
+# 7. List all VPN connections with fetch_all
+# 8. Delete VPN connection
+
+- name: VPN Connections playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        vpn_connection_name: "vpn_connection_ansible"
+        local_gateway_reference: "a1b2c3d4-1234-5678-9abc-def012345678"
+        remote_gateway_reference: "b2c3d4e5-2345-6789-abcd-ef0123456789"
+
+    - name: Create VPN connection
+      nutanix.ncp.ntnx_vpn_connection_v2:
+        state: present
+        name: "{{ vpn_connection_name }}"
+        description: "VPN connection created by Ansible"
+        local_gateway_reference: "{{ local_gateway_reference }}"
+        remote_gateway_reference: "{{ remote_gateway_reference }}"
+        ipsec_config:
+          pre_shared_key: "mySecretKey123"
+          ike_encryption_algorithm: "AES256"
+          ike_authentication_algorithm: "SHA256"
+          ipsec_encryption_algorithm: "AES256"
+          ipsec_authentication_algorithm: "SHA256"
+          ike_lifetime_secs: 28800
+          ipsec_lifetime_secs: 3600
+        dpd_config:
+          operation: "HOLD"
+          interval_secs: 30
+          timeout_secs: 120
+        qos_config:
+          ingress_limit_mbps: 100
+          egress_limit_mbps: 100
+        local_gateway_role: "INITIATOR"
+        dynamic_route_priority: 100
+        advertised_prefixes:
+          - ipv4:
+              ip:
+                value: "10.0.0.1"
+                prefix_length: 32
+              prefix_length: 24
+      register: create_result
+      ignore_errors: true
+
+    - name: Set VPN connection ext_id
+      ansible.builtin.set_fact:
+        vpn_connection_ext_id: "{{ create_result.response.ext_id }}"
+
+    - name: Update VPN connection
+      nutanix.ncp.ntnx_vpn_connection_v2:
+        state: present
+        ext_id: "{{ vpn_connection_ext_id }}"
+        name: "{{ vpn_connection_name }}_updated"
+        description: "Updated VPN connection description"
+        local_gateway_reference: "{{ local_gateway_reference }}"
+        remote_gateway_reference: "{{ remote_gateway_reference }}"
+        ipsec_config:
+          pre_shared_key: "mySecretKey123Updated"
+          ike_encryption_algorithm: "AES256"
+          ike_authentication_algorithm: "SHA256"
+        local_gateway_role: "INITIATOR"
+        dynamic_route_priority: 200
+      register: update_result
+      ignore_errors: true
+
+    - name: Get VPN connection using ext_id
+      nutanix.ncp.ntnx_vpn_connections_info_v2:
+        ext_id: "{{ vpn_connection_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List all VPN connections
+      nutanix.ncp.ntnx_vpn_connections_info_v2:
+      register: result
+      ignore_errors: true
+
+    - name: List VPN connections with filter
+      nutanix.ncp.ntnx_vpn_connections_info_v2:
+        filter: "name eq '{{ vpn_connection_name }}_updated'"
+      register: result
+      ignore_errors: true
+
+    - name: List VPN connections with limit
+      nutanix.ncp.ntnx_vpn_connections_info_v2:
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List all VPN connections with fetch_all
+      nutanix.ncp.ntnx_vpn_connections_info_v2:
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: Delete VPN connection
+      nutanix.ncp.ntnx_vpn_connection_v2:
+        state: absent
+        ext_id: "{{ vpn_connection_ext_id }}"
+      register: result
+      ignore_errors: true

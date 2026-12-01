@@ -300,3 +300,5 @@ action_groups:
     - ntnx_gateway_v2
     - ntnx_gateways_info_v2
     - ntnx_gateway_upgrade_v2
+    - ntnx_vpn_connection_v2
+    - ntnx_vpn_connections_info_v2
