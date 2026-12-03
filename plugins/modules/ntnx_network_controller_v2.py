@@ -111,6 +111,10 @@ author:
 EXAMPLES = r"""
 - name: Create network controller
   nutanix.ncp.ntnx_network_controller_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: present
     default_vlan_stack: ADVANCED
     vpc_global_config:
@@ -121,6 +125,10 @@ EXAMPLES = r"""
 
 - name: Update network controller
   nutanix.ncp.ntnx_network_controller_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: present
     ext_id: "2e40ff57-20aa-4d2b-b179-298db969c20d"
     default_vlan_stack: ADVANCED
@@ -131,6 +139,10 @@ EXAMPLES = r"""
 
 - name: Delete network controller
   nutanix.ncp.ntnx_network_controller_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: absent
     ext_id: "2e40ff57-20aa-4d2b-b179-298db969c20d"
   register: result
@@ -177,13 +189,6 @@ ext_id:
   returned: always
   type: str
   sample: "7c6bc5f3-c18c-4702-4c2d-b769fd5f94b0"
-
-project_ext_id:
-  description:
-    - The external ID of the project that owns this network controller.
-  returned: always
-  type: str
-  sample: "12345678-1234-1234-1234-123456789012"
 
 changed:
   description: This indicates whether the task resulted in any changes
@@ -444,7 +449,6 @@ def run_module():
         "changed": False,
         "response": None,
         "failed": False,
-        "ext_id": None,
     }
     api_instance = get_network_controllers_api_instance(module)
     state = module.params.get("state")
