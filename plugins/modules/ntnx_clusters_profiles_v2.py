@@ -1120,8 +1120,10 @@ def create_cluster_profile(module, cluster_profiles, result):
 def check_cluster_idempotency(current_spec, update_spec):
     current_spec = strip_internal_attributes(current_spec.to_dict())
     update_spec = strip_internal_attributes(update_spec.to_dict())
-    users_current_snmp_config = current_spec.get("snmp_config", {}).get("users") or []
-    users_update_snmp_config = update_spec.get("snmp_config", {}).get("users") or []
+    users_current_snmp_config = (current_spec.get("snmp_config") or {}).get(
+        "users"
+    ) or []
+    users_update_snmp_config = (update_spec.get("snmp_config") or {}).get("users") or []
     current_ntp_server_config = current_spec.get("ntp_server_config_list") or []
     update_ntp_server_config = update_spec.get("ntp_server_config_list") or []
 
@@ -1130,9 +1132,9 @@ def check_cluster_idempotency(current_spec, update_spec):
     ) != len(update_ntp_server_config):
         return False
 
-    if current_spec.get("smtp_server", {}).get("server") is not None:
+    if (current_spec.get("smtp_server") or {}).get("server") is not None:
         current_spec["smtp_server"]["server"]["password"] = None
-    if update_spec.get("smtp_server", {}).get("server") is not None:
+    if (update_spec.get("smtp_server") or {}).get("server") is not None:
         update_spec["smtp_server"]["server"]["password"] = None
 
     for user_current, user_update in zip(

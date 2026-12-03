@@ -62,6 +62,7 @@ class Tasks:
         RESOURCE_GROUP = "multidomain:config:nutanix-resource-group"
         CONTENT_REPOSITORY = "multidomain:content:content-repository"
         NETWORK_CONTROLLER = "networking:config:controller"
+        GATEWAY = "networking:config:gateway"
 
     class CompletetionDetailsName:
         """Completion details name for the task entities affected"""
