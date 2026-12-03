@@ -1,7 +1,7 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 
-# Copyright: (c) 2026, Nutanix
+# Copyright: (c) 2027, Nutanix
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 from __future__ import absolute_import, division, print_function
@@ -186,7 +186,6 @@ error:
   description: This field typically holds information about if the task have errors that occurred during the task execution
   type: str
   returned: When an error occurs
-  sample: "BAD REQUEST"
 ext_id:
   description: External ID of the certificate authentication provider.
   type: str
@@ -440,9 +439,8 @@ def run_module():
     remove_param_with_none_value(module.params)
     result = {
         "changed": False,
-        "error": None,
+        "failed": False,
         "response": None,
-        "ext_id": None,
     }
     state = module.params["state"]
     api_instance = get_certificate_auth_provider_api_instance(module)
