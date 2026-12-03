@@ -10,7 +10,8 @@
 # 7. List all role membership summaries
 # 8. List role membership summaries with limit
 # 9. List role membership summaries with filter
-# 10. Delete the role membership
+# 10. List all role membership summaries with fetch_all
+# 11. Delete the role membership
 
 - name: Role memberships playbook
   hosts: localhost
@@ -98,6 +99,12 @@
     - name: List role membership summaries with filter on project extId
       nutanix.ncp.ntnx_role_membership_summary_info_v2:
         filter: "extId eq '{{ project_ext_id }}'"
+      register: result
+      ignore_errors: true
+
+    - name: List all role membership summaries with fetch_all
+      nutanix.ncp.ntnx_role_membership_summary_info_v2:
+        fetch_all: true
       register: result
       ignore_errors: true
 
