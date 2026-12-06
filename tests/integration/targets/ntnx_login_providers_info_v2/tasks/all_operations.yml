@@ -41,7 +41,7 @@
       - filtered_providers.changed == false
       - filtered_providers.failed == false
       - filtered_providers.response is defined
-      - filtered_providers.response | length >= 1
+      - filtered_providers.response | length == 1
       - filtered_providers.response[0].name == first_provider_name
       - filtered_providers.response[0].ext_id == first_provider_ext_id
     fail_msg: "Filtering login providers by name returned unexpected result"
