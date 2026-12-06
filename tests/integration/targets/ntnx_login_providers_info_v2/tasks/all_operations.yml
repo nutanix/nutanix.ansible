@@ -31,10 +31,6 @@
   register: filtered_providers
   ignore_errors: true
 
-- name: Show filtered providers
-  ansible.builtin.debug:
-    var: filtered_providers
-
 - name: Filter by name - status
   ansible.builtin.assert:
     that:

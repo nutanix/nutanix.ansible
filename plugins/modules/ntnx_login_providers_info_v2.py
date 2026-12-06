@@ -74,18 +74,19 @@ response:
   type: list
   sample:
     [
-        {
-            "created_time": "2026-06-29T07:18:36.283028+00:00",
-            "ext_id": "d607d664-cc19-559f-a95c-4e8b4b7f6606",
-            "is_shared_with_all_projects": true,
-            "is_browser_login_supported": true,
-            "last_updated_time": "2026-06-29T07:18:36.283028+00:00",
-            "links": null,
-            "name": "local",
-            "project_ext_id": "00000000-0000-0000-0000-000000000000",
-            "tenant_id": null,
-            "type": "local"
-        }
+      {
+          "created_time": "2026-11-24T09:40:24.076591+00:00",
+          "ext_id": "d607d664-cc19-559f-a95c-4e8b4b7f6606",
+          "is_browser_login_supported": true,
+          "is_shared_with_all_projects": true,
+          "last_updated_time": "2026-11-24T09:40:24.076591+00:00",
+          "links": null,
+          "name": "local",
+          "project_ext_id": "00000000-0000-0000-0000-000000000000",
+          "shared_with_projects": null,
+          "tenant_id": null,
+          "type": "local"
+      }
     ]
 
 changed:
