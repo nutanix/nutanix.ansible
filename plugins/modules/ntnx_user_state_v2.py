@@ -58,12 +58,20 @@ author:
 EXAMPLES = r"""
 - name: Deactivate a user
   nutanix.ncp.ntnx_user_state_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "27892065-1d1b-5d66-ab17-a26038088b17"
     status: INACTIVE
   register: result
 
 - name: Re-activate a user
   nutanix.ncp.ntnx_user_state_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "27892065-1d1b-5d66-ab17-a26038088b17"
     status: ACTIVE
   register: result
@@ -97,7 +105,6 @@ error:
     description: This field typically holds information about if the task have errors that occurred during the task execution.
     returned: when an error occurs
     type: str
-    sample: "Failed generating spec for update user state"
 
 failed:
     description: This field typically holds information about if the task has failed.
@@ -203,7 +210,7 @@ def run_module():
     result = {
         "changed": False,
         "response": None,
-        "ext_id": None,
+        "failed": False,
     }
     users_api = get_user_api_instance(module)
     update_user_state(module, users_api, result)
