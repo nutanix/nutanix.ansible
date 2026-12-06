@@ -298,13 +298,16 @@ def create_snmp_user(module, result, snmp_users):
 def check_snmp_user_idempotency(old_spec, update_spec):
     old_spec = strip_internal_attributes(old_spec.to_dict())
     update_spec = strip_internal_attributes(update_spec.to_dict())
-    old_spec.pop("auth_key")
-    update_spec.pop("auth_key")
-    old_spec.pop("priv_key")
-    update_spec.pop("priv_key")
-    if old_spec != update_spec:
-        return False
-    return True
+
+    # Write-only secrets: GET returns null, so equality cannot be proven.
+    # A non-empty caller-provided auth_key/priv_key must force an update.
+    for secret in ("auth_key", "priv_key"):
+        requested = update_spec.pop(secret, None)
+        old_spec.pop(secret, None)
+        if requested:
+            return False
+
+    return old_spec == update_spec
 
 
 def update_snmp_user(module, result, snmp_users):
