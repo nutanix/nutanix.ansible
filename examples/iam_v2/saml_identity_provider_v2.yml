@@ -10,8 +10,8 @@
 # 7. Update SAML identity provider
 # 8. Get SAML identity provider using ext id
 # 9. List all SAML identity providers
-# 10. Get SAML SP metadata
-# 11. Get SAML SP metadata to a destination path
+# 10. Download SAML SP metadata
+# 11. Download SAML SP metadata to a destination path
 # 12. Download SAML IdP SP metadata
 # 13. Download SAML IdP SP metadata to a destination path
 # 14. Delete the created SAML identity provider
@@ -111,12 +111,12 @@
       register: result
       ignore_errors: true
 
-    - name: Get SAML SP metadata
+    - name: Download SAML SP metadata
       nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
       register: result
       ignore_errors: true
 
-    - name: Get SAML SP metadata to a destination path
+    - name: Download SAML SP metadata to a destination path
       nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
         dest: "/tmp/saml_sp_metadata.xml"
       register: result

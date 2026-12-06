@@ -373,16 +373,16 @@
     success_msg: " list all identity providers with limit successfully "
 
 ########################################################################
-# SAML SP metadata info and IdP SP metadata download
+# SAML SP metadata download and IdP SP metadata download
 ########################################################################
-- name: Get SAML SP metadata with dest path using check mode
+- name: Download SAML SP metadata with dest path using check mode
   nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
     dest: "/tmp/ansible_saml_sp_metadata_check.xml"
   register: result
   check_mode: true
   ignore_errors: true
 
-- name: Get SAML SP metadata with dest path using check mode status
+- name: Download SAML SP metadata with dest path using check mode status
   ansible.builtin.assert:
     that:
       - result.changed is false
@@ -390,25 +390,25 @@
       - result.response is defined
       - result.response.path == "/tmp/ansible_saml_sp_metadata_check.xml"
       - result.msg == "SAML SP metadata will be downloaded to destination path:/tmp/ansible_saml_sp_metadata_check.xml"
-    success_msg: "Get SAML SP metadata with dest path using check mode passed"
-    fail_msg: "Get SAML SP metadata with dest path using check mode failed"
+    success_msg: "Download SAML SP metadata with dest path using check mode passed"
+    fail_msg: "Download SAML SP metadata with dest path using check mode failed"
 
-- name: Get SAML SP metadata without dest path using check mode
+- name: Download SAML SP metadata without dest path using check mode
   nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
   register: result
   check_mode: true
   ignore_errors: true
 
-- name: Get SAML SP metadata without dest path using check mode status
+- name: Download SAML SP metadata without dest path using check mode status
   ansible.builtin.assert:
     that:
       - result.changed is false
       - result.failed is false
       - result.msg == "SAML SP metadata will be downloaded."
-    success_msg: "Get SAML SP metadata without dest path using check mode passed"
-    fail_msg: "Get SAML SP metadata without dest path using check mode failed"
+    success_msg: "Download SAML SP metadata without dest path using check mode passed"
+    fail_msg: "Download SAML SP metadata without dest path using check mode failed"
 
-- name: Get SAML SP metadata to a destination path
+- name: Download SAML SP metadata to a destination path
   nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
     dest: "/tmp/ansible_saml_sp_metadata.xml"
   register: result
@@ -421,7 +421,7 @@
   when: result.response.path is defined
   ignore_errors: true
 
-- name: Get SAML SP metadata to a destination path status
+- name: Download SAML SP metadata to a destination path status
   ansible.builtin.assert:
     that:
       - result.changed is false
@@ -452,12 +452,12 @@
     success_msg: "Downloaded SAML SP metadata file is removed successfully"
     fail_msg: "Downloaded SAML SP metadata file is not removed successfully"
 
-- name: Get SAML SP metadata without a destination path
+- name: Download SAML SP metadata without a destination path
   nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
   register: result
   ignore_errors: true
 
-- name: Get SAML SP metadata without a destination path status
+- name: Download SAML SP metadata without a destination path status
   ansible.builtin.assert:
     that:
       - result.changed is false
@@ -479,7 +479,7 @@
   when: saml_sp_metadata_default_path is defined
   failed_when: false
 
-- name: Get SAML SP metadata without a destination path status
+- name: Download SAML SP metadata without a destination path status
   ansible.builtin.assert:
     that:
       - result.changed is false

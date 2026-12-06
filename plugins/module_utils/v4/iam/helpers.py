@@ -130,7 +130,7 @@ def get_identity_provider(module, api_instance, ext_id):
 
 def get_saml_sp_metadata(module, api_instance):
     """
-    Get SAML SP metadata.
+    Download SAML SP metadata.
     Args:
         module: Ansible module
         api_instance: SAMLIdentityProvidersApi instance from ntnx_iam_py_client sdk
@@ -143,7 +143,7 @@ def get_saml_sp_metadata(module, api_instance):
         raise_api_exception(
             module=module,
             exception=e,
-            msg="Api Exception raised while fetching SAML SP metadata",
+            msg="Api Exception raised while downloading SAML SP metadata",
         )
 
 
@@ -158,7 +158,9 @@ def get_saml_idp_sp_metadata(module, api_instance, ext_id):
         GetSamlIdpSpMetadataApiResponse instance
     """
     try:
-        return api_instance.get_saml_idp_sp_metadata_by_id(extId=ext_id)
+        return api_instance.get_saml_idp_sp_metadata_by_id(
+            samlIdentityProviderExtId=ext_id
+        )
     except Exception as e:
         raise_api_exception(
             module=module,

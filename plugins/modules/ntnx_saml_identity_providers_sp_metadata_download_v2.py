@@ -13,12 +13,12 @@ short_description: Download SAML IdP SP metadata
 version_added: 2.7.0
 description:
     - Download SAML service provider (SP) metadata for a configured SAML identity provider.
-    - The identity provider is selected using its external identifier.
+    - This is a GET download of SAML SP metadata for a specific identity provider,
+      identified by its external ID.
     - The metadata is returned as a C(text/xml) document.
     - The module saves the downloaded metadata to a local file.
     - The local file path is returned in C(response.path).
     - The generated metadata reflects the selected identity provider's configuration, including its redirect URL and signing settings.
-    - This module requires the external identifier of an existing SAML identity provider.
     - This module uses PC v4 APIs based SDKs.
 notes:
     - >-
@@ -36,7 +36,7 @@ options:
         description:
             - Local destination file path where the downloaded SAML IdP SP metadata should be saved.
             - The parent directory is created if it does not already exist.
-            - If not provided, the metadata is saved to a temporary file and that path is returned.
+            - If not provided, the metadata is saved to the SDK default download location and that path is returned.
         type: path
     read_timeout:
         description: Read timeout in milliseconds for API calls.
@@ -48,6 +48,7 @@ extends_documentation_fragment:
     - nutanix.ncp.ntnx_logger
     - nutanix.ncp.ntnx_proxy_v2
 author:
+    - Abhinav Bansal (@abhinavbansal29)
     - George Ghawali (@george-ghawali)
 """
 
@@ -66,9 +67,7 @@ EXAMPLES = r"""
 
 RETURN = r"""
 response:
-    description:
-        - Response for the downloaded SAML IdP SP metadata.
-        - Contains the path of the downloaded SAML IdP SP metadata file.
+    description: A dict containing local path of downloaded SAML IdP SP metadata file.
     type: dict
     returned: always
     sample:
@@ -92,7 +91,7 @@ msg:
     description: Message returned when an error occurs or in check mode.
     returned: When there is an error or in check mode
     type: str
-    sample: "Failed to determine the downloaded SAML IdP SP metadata content"
+    sample: "Failed to determine the downloaded SAML IdP SP metadata file path"
 
 failed:
     description: This field indicates whether the task failed.
@@ -101,6 +100,9 @@ failed:
     sample: false
 """
 
+import os  # noqa: E402
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
@@ -109,7 +111,6 @@ from ..module_utils.v4.iam.api_client import (  # noqa: E402
     get_identity_provider_api_instance,
 )
 from ..module_utils.v4.iam.helpers import get_saml_idp_sp_metadata  # noqa: E402
-from ..module_utils.v4.utils import save_bytes_to_file  # noqa: E402
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -142,16 +143,50 @@ def download_saml_idp_sp_metadata(module, identity_providers_api, result):
             )
         return
 
+    if dest:
+        dest_dir = os.path.dirname(os.path.abspath(dest))
+        if not os.path.isdir(dest_dir):
+            os.makedirs(dest_dir)
+        identity_providers_api.api_client.configuration.download_directory = dest_dir
+
     resp = get_saml_idp_sp_metadata(module, identity_providers_api, ext_id)
-    save_bytes_to_file(
-        module,
-        resp.data,
-        dest,
-        result,
-        fail_msg="Failed to determine the downloaded SAML IdP SP metadata content",
-        temp_prefix="saml_idp_sp_metadata_",
-        temp_suffix=".xml",
-    )
+
+    data = resp.data
+    if isinstance(data, dict):
+        downloaded_path = data.get("path")
+    else:
+        downloaded_path = getattr(data, "path", None)
+
+    # text/xml responses return raw body bytes instead of a file path
+    if not downloaded_path:
+        if isinstance(data, (bytes, bytearray)):
+            content = bytes(data)
+        elif isinstance(data, str):
+            content = data.encode("utf-8")
+        else:
+            content = None
+        if content is None:
+            module.fail_json(
+                msg="Failed to determine the downloaded SAML IdP SP metadata file path",
+                **result,
+            )
+        download_dir = (
+            identity_providers_api.api_client.configuration.download_directory
+        )
+        if not os.path.isdir(download_dir):
+            os.makedirs(download_dir)
+        fd, downloaded_path = tempfile.mkstemp(
+            prefix="saml_idp_sp_metadata_", suffix=".xml", dir=download_dir
+        )
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+
+    downloaded_path = str(downloaded_path)
+    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
+        shutil.move(downloaded_path, dest)
+        downloaded_path = dest
+
+    result["response"] = {"path": downloaded_path}
 
 
 def run_module():
@@ -161,7 +196,7 @@ def run_module():
         skip_info_args=True,
     )
     remove_param_with_none_value(module.params)
-    result = {"changed": False, "failed": False, "response": None, "ext_id": None}
+    result = {"changed": False, "failed": False, "response": None}
     identity_providers_api = get_identity_provider_api_instance(module)
     download_saml_idp_sp_metadata(module, identity_providers_api, result)
     module.exit_json(**result)
