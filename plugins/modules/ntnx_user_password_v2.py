@@ -122,7 +122,7 @@ response:
     type: dict
     sample:
         {
-            "message": "User Password reset successful."
+            "message": "User Password change successful."
         }
 
 changed:
@@ -289,7 +289,7 @@ def run_module():
     result = {
         "changed": False,
         "response": None,
-        "ext_id": None,
+        "failed": False,
     }
     users_api = get_user_api_instance(module)
 
