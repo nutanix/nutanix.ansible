@@ -158,9 +158,9 @@ def get_saml_idp_sp_metadata(module, api_instance, ext_id):
         GetSamlIdpSpMetadataApiResponse instance
     """
     try:
-        return api_instance.get_saml_idp_sp_metadata_by_id(
-            samlIdentityProviderExtId=ext_id
-        )
+        # Pass the Id positionally: older SDKs name it extId, newer ones
+        # samlIdentityProviderExtId.
+        return api_instance.get_saml_idp_sp_metadata_by_id(ext_id)
     except Exception as e:
         raise_api_exception(
             module=module,
