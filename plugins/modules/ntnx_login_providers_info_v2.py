@@ -18,13 +18,6 @@ description:
   - The IAM LoginProviders API exposes list only; there is no get-by-ext_id
     endpoint on Prism Central.
   - This module uses PC v4 APIs based SDKs.
-notes:
-    - >-
-      This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
-    - >-
-      B(List login providers) -
-      Required Roles: Prism Admin, Prism Viewer, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=iam)"
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_info_v2
@@ -84,12 +77,12 @@ response:
         {
             "created_time": "2026-06-29T07:18:36.283028+00:00",
             "ext_id": "d607d664-cc19-559f-a95c-4e8b4b7f6606",
-            "isSharedWithAllProjects": true,
+            "is_shared_with_all_projects": true,
             "is_browser_login_supported": true,
             "last_updated_time": "2026-06-29T07:18:36.283028+00:00",
             "links": null,
             "name": "local",
-            "projectExtId": "00000000-0000-0000-0000-000000000000",
+            "project_ext_id": "00000000-0000-0000-0000-000000000000",
             "tenant_id": null,
             "type": "local"
         }
@@ -153,7 +146,6 @@ def get_login_providers(module, login_providers_api, result):
         resp = list_entities(
             login_providers_api.list_login_providers,
             kwargs=kwargs,
-            fetch_all=module.params.get("fetch_all"),
         )
     except Exception as e:
         raise_api_exception(
