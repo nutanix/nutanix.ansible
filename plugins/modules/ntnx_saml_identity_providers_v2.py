@@ -113,7 +113,7 @@ options:
             - Name ID Policy format.
           required: false
           type: str
-          choices: ["EMAILADDRESS","UNSPECIFIED","X509SUBJECTNAME","WINDOWSDOMAINQUALIFIEDNAME","ENCRYPTED","ENTITY","KERBEROS","PERSISTENT","TRANSIENT",]
+          choices: ["emailAddress","unspecified","X509SubjectName","WindowsDomainQualifiedName","encrypted","entity","kerberos","persistent","transient",]
   custom_attributes:
     description:
       - SAML assertions for list of custom attribute elements.
@@ -385,15 +385,15 @@ def get_module_spec():
         name_id_policy_format=dict(
             type="str",
             choices=[
-                "EMAILADDRESS",
-                "UNSPECIFIED",
-                "X509SUBJECTNAME",
-                "WINDOWSDOMAINQUALIFIEDNAME",
-                "ENCRYPTED",
-                "ENTITY",
-                "KERBEROS",
-                "PERSISTENT",
-                "TRANSIENT",
+                "emailAddress",
+                "unspecified",
+                "X509SubjectName",
+                "WindowsDomainQualifiedName",
+                "encrypted",
+                "entity",
+                "kerberos",
+                "persistent",
+                "transient",
             ],
         ),
     )
