@@ -133,11 +133,7 @@ failed:
     sample: false
 """
 
-import traceback  # noqa: E402
 import warnings  # noqa: E402
-
-from ansible.module_utils.basic import missing_required_lib  # noqa: E402
-
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.iam.api_client import (  # noqa: E402
@@ -149,15 +145,6 @@ from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
     strip_internal_attributes,
 )
-
-SDK_IMP_ERROR = None
-try:
-    import ntnx_iam_py_client as iam_sdk  # noqa: E402
-except ImportError:
-
-    from ..module_utils.v4.sdk_mock import mock_sdk as iam_sdk  # noqa: E402
-
-    SDK_IMP_ERROR = traceback.format_exc()
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -209,11 +196,6 @@ def run_module():
         argument_spec=get_module_spec(),
         supports_check_mode=False,
     )
-    if SDK_IMP_ERROR:
-        module.fail_json(
-            msg=missing_required_lib(iam_sdk.__name__),
-            exception=SDK_IMP_ERROR,
-        )
     remove_param_with_none_value(module.params)
     result = {"changed": False, "response": None, "failed": False}
 
