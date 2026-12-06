@@ -26,7 +26,7 @@ notes:
   - >-
     B(Get registered client by ext_id) -
     Required Roles: Account Owner, Administrator, NCM Admin, Nutanix Central Admin, Prism Admin,
-      Prism Viewer, Project Manager, Self-Service AdminDeprecated, Super Admin, User
+      Prism Viewer, Project Manager, Self-Service Admin (Deprecated), Super Admin, User
   - "Ref: U(https://developers.nutanix.com/api-reference?namespace=iam)"
 options:
   ext_id:
@@ -136,7 +136,7 @@ def run_module():
         skip_info_args=True,
     )
     remove_param_with_none_value(module.params)
-    result = {"changed": False, "response": None, "ext_id": None, "failed": False}
+    result = {"changed": False, "response": None, "failed": False}
     api_instance = get_registered_client_api_instance(module)
     get_registered_client_by_ext_id(module, api_instance, result)
     module.exit_json(**result)
