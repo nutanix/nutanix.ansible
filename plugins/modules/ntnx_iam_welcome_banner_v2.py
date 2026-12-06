@@ -54,12 +54,20 @@ author:
 EXAMPLES = r"""
 - name: Update the welcome banner
   nutanix.ncp.ntnx_iam_welcome_banner_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     content: "Authorized personnel only. All activity is monitored and recorded."
     is_enabled: true
   register: result
 
 - name: Disable the welcome banner
   nutanix.ncp.ntnx_iam_welcome_banner_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     is_enabled: false
   register: result
 """
