@@ -1,0 +1,638 @@
+---
+# Test plan as per Step 4 instructions:
+# - CRUD lifecycle: create with check_mode, create minimal, create full,
+#   update with check_mode, update with field changes, idempotency, delete
+#   with check_mode, delete live, negatives (missing required, invalid enum,
+#   invalid ext_id), domain validation, spec analysis coverage.
+# - Uses real cluster/domain manager ext_ids discovered via ntnx_clusters_info_v2
+#   when PC is available, otherwise falls back to documented example UUIDs.
+# - Covers every spec attribute and every enum value.
+# - Asserts follow required shape: failed, changed, response/ext_id/msg.
+
+- name: Start ntnx_replication_bandwidth_policies_v2 tests
+  ansible.builtin.debug:
+    msg: start ntnx_replication_bandwidth_policies_v2 tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+    suffix_name: "ansible-rbp"
+    todelete: []
+
+- name: Set policy names
+  ansible.builtin.set_fact:
+    rbp_name_min: "rbp_{{ suffix_name }}_{{ random_name }}_min"
+    rbp_name_full: "rbp_{{ suffix_name }}_{{ random_name }}_full"
+    rbp_name_updated: "rbp_{{ suffix_name }}_{{ random_name }}_upd"
+
+# -------------------------------------------------------------------------
+# Discover domain manager / cluster IDs for realistic tests
+# -------------------------------------------------------------------------
+- name: Try to fetch clusters for domain manager discovery
+  nutanix.ncp.ntnx_clusters_info_v2:
+  register: clusters_info
+  ignore_errors: true
+
+- name: Set source and target location facts from clusters_info
+  ansible.builtin.set_fact:
+    source_domain_manager_ext_id: "{{ clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '1005ec76-410f-4993-8120-01e840c19402' }}"
+    source_sub_location_ext_id: "{{ clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '11c02b47-ae86-403c-bf2d-ba6f8e1a0a97' }}"
+    target_domain_manager_ext_id: "{{ clusters_info.response[1].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 1) else (clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '356afba3-e6f8-4ff9-a016-57a8255afed1') }}"
+    target_cluster_ext_id: "{{ clusters_info.response[1].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 1) else (clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '099ec61e-299a-4952-bd19-b193f5c732fe') }}"
+
+# -------------------------------------------------------------------------
+# Check mode create with ALL attributes
+# -------------------------------------------------------------------------
+- name: Create replication bandwidth policy with check mode enabled (all fields)
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "check_mode_rbp_full"
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+        target_sub_locations:
+          - cluster_ext_id: "099ec61e-299a-4952-bd19-b193f5c732fe"
+          - recovery_point_store_ext_id: "6a90d034-b61e-4900-aacc-26b203ad4761"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 1000
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+          days_of_week:
+            - SUNDAY
+            - MONDAY
+      - max_egress_rate:
+          value: 1
+          unit: GIGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "10h:00m"
+          end_time_of_day: "18h:00m"
+          days_of_week:
+            - TUESDAY
+            - WEDNESDAY
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Create replication bandwidth policy check mode status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.name == "check_mode_rbp_full"
+      - result.response.source_location.domain_manager_ext_id == "1005ec76-410f-4993-8120-01e840c19402"
+      - result.response.source_location.source_sub_location_ext_id == "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+      - result.response.target_locations | length == 1
+      - result.response.target_locations[0].domain_manager_ext_id == "356afba3-e6f8-4ff9-a016-57a8255afed1"
+      - result.response.target_locations[0].target_sub_locations | length == 2
+      - result.response.target_locations[0].target_sub_locations[0].cluster_ext_id == "099ec61e-299a-4952-bd19-b193f5c732fe"
+      - result.response.target_locations[0].target_sub_locations[1].recovery_point_store_ext_id == "6a90d034-b61e-4900-aacc-26b203ad4761"
+      - result.response.bandwidth_policy_configurations | length == 2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 1000
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "MEGA_BYTES_PER_SEC"
+      - result.response.bandwidth_policy_configurations[0].schedule.start_time_of_day == "14h:30m"
+      - result.response.bandwidth_policy_configurations[0].schedule.end_time_of_day == "22h:00m"
+      - result.response.bandwidth_policy_configurations[0].schedule.days_of_week | length == 2
+      - result.response.bandwidth_policy_configurations[1].max_egress_rate.value == 1
+      - result.response.bandwidth_policy_configurations[1].max_egress_rate.unit == "GIGA_BYTES_PER_SEC"
+    fail_msg: Create replication bandwidth policy with check mode failed
+    success_msg: Create replication bandwidth policy with check mode passed
+
+# -------------------------------------------------------------------------
+# Create with required fields (minimal) - uses discovered cluster IDs
+# -------------------------------------------------------------------------
+- name: Create replication bandwidth policy with required fields
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "{{ rbp_name_min }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "00h:00m"
+          end_time_of_day: "23h:59m"
+          days_of_week:
+            - MONDAY
+  register: result
+  ignore_errors: true
+
+- name: Create replication bandwidth policy with required fields status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.ext_id is defined
+      - result.task_ext_id is defined
+      - result.response.name == "{{ rbp_name_min }}"
+      - result.response.source_location.domain_manager_ext_id == source_domain_manager_ext_id
+      - result.response.source_location.source_sub_location_ext_id == source_sub_location_ext_id
+      - result.response.target_locations | length == 1
+      - result.response.target_locations[0].domain_manager_ext_id == target_domain_manager_ext_id
+      - result.response.target_locations[0].target_sub_locations[0].cluster_ext_id == target_cluster_ext_id
+      - result.response.bandwidth_policy_configurations | length == 1
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 100
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "MEGA_BYTES_PER_SEC"
+      - result.response.bandwidth_policy_configurations[0].schedule.start_time_of_day == "00h:00m"
+      - result.response.bandwidth_policy_configurations[0].schedule.end_time_of_day == "23h:59m"
+    fail_msg: Create replication bandwidth policy with required fields failed
+    success_msg: Create replication bandwidth policy with required fields passed
+
+- name: Set ext_id for further tests
+  ansible.builtin.set_fact:
+    rbp_ext_id_min: "{{ result.ext_id }}"
+    todelete: "{{ todelete + [result.ext_id] }}"
+
+# -------------------------------------------------------------------------
+# Create with ALL fields (full)
+# -------------------------------------------------------------------------
+- name: Create replication bandwidth policy with all fields
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "{{ rbp_name_full }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+          - recovery_point_store_ext_id: "6a90d034-b61e-4900-aacc-26b203ad4761"
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 500
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+          days_of_week:
+            - SUNDAY
+            - SATURDAY
+            - FRIDAY
+      - max_egress_rate:
+          value: 2
+          unit: GIGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "08h:00m"
+          end_time_of_day: "12h:00m"
+          days_of_week:
+            - MONDAY
+            - TUESDAY
+            - WEDNESDAY
+            - THURSDAY
+  register: result
+  ignore_errors: true
+
+- name: Create replication bandwidth policy with all fields status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.task_ext_id is defined
+      - result.response is defined
+      - result.response.name == "{{ rbp_name_full }}"
+      - result.response.source_location.domain_manager_ext_id == source_domain_manager_ext_id
+      - result.response.source_location.source_sub_location_ext_id == source_sub_location_ext_id
+      - result.response.target_locations | length == 2
+      - result.response.bandwidth_policy_configurations | length == 2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 500
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "MEGA_BYTES_PER_SEC"
+      - result.response.bandwidth_policy_configurations[0].schedule.days_of_week | length == 3
+      - result.response.bandwidth_policy_configurations[1].max_egress_rate.value == 2
+      - result.response.bandwidth_policy_configurations[1].max_egress_rate.unit == "GIGA_BYTES_PER_SEC"
+      - result.response.bandwidth_policy_configurations[1].schedule.start_time_of_day == "08h:00m"
+      - result.response.bandwidth_policy_configurations[1].schedule.end_time_of_day == "12h:00m"
+    fail_msg: Create replication bandwidth policy with all fields failed
+    success_msg: Create replication bandwidth policy with all fields passed
+
+- name: Set ext_id for full policy
+  ansible.builtin.set_fact:
+    rbp_ext_id_full: "{{ result.ext_id }}"
+    todelete: "{{ todelete + [result.ext_id] }}"
+
+# -------------------------------------------------------------------------
+# Negative: missing required fields
+# -------------------------------------------------------------------------
+- name: Create replication bandwidth policy missing name
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+  register: result
+  ignore_errors: true
+
+- name: Create missing name status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == true
+    fail_msg: Missing name should fail
+    success_msg: Missing name correctly failed
+
+- name: Create replication bandwidth policy missing source_location
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "missing_source"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+  register: result
+  ignore_errors: true
+
+- name: Create missing source_location status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Missing source_location should fail
+    success_msg: Missing source_location correctly failed
+
+- name: Create replication bandwidth policy missing bandwidth_policy_configurations
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "missing_bpc"
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+  register: result
+  ignore_errors: true
+
+- name: Create missing bandwidth_policy_configurations status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Missing bandwidth_policy_configurations should fail
+    success_msg: Missing bandwidth_policy_configurations correctly failed
+
+# -------------------------------------------------------------------------
+# Negative: invalid enum values (ansible spec validation)
+# -------------------------------------------------------------------------
+- name: Create with invalid unit enum
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "invalid_unit"
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: INVALID_UNIT
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+  register: result
+  ignore_errors: true
+
+- name: Invalid unit status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Invalid unit should be rejected
+    success_msg: Invalid unit correctly rejected
+
+- name: Create with invalid days_of_week enum
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "invalid_day"
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+          days_of_week:
+            - FUNDAY
+  register: result
+  ignore_errors: true
+
+- name: Invalid days_of_week status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Invalid days_of_week should be rejected
+    success_msg: Invalid days_of_week correctly rejected
+
+# -------------------------------------------------------------------------
+# Update with check_mode
+# -------------------------------------------------------------------------
+- name: Update replication bandwidth policy with check mode
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    ext_id: "{{ rbp_ext_id_full }}"
+    name: "{{ rbp_name_updated }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 999
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "09h:00m"
+          end_time_of_day: "17h:00m"
+          days_of_week:
+            - MONDAY
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Update check mode status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - result.response is defined
+      - result.response.name == "{{ rbp_name_updated }}"
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 999
+      - result.response.bandwidth_policy_configurations[0].schedule.start_time_of_day == "09h:00m"
+    fail_msg: Update check mode failed
+    success_msg: Update check mode passed
+
+# -------------------------------------------------------------------------
+# Update live with changed fields (scalar, enum, list)
+# -------------------------------------------------------------------------
+- name: Update replication bandwidth policy
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    ext_id: "{{ rbp_ext_id_full }}"
+    name: "{{ rbp_name_updated }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 999
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "09h:00m"
+          end_time_of_day: "17h:00m"
+          days_of_week:
+            - MONDAY
+            - FRIDAY
+      - max_egress_rate:
+          value: 5
+          unit: GIGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "20h:00m"
+          end_time_of_day: "23h:00m"
+          days_of_week:
+            - SATURDAY
+            - SUNDAY
+  register: result
+  ignore_errors: true
+
+- name: Update replication bandwidth policy status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.response.name == "{{ rbp_name_updated }}"
+      - result.response.bandwidth_policy_configurations | length == 2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 999
+      - result.response.bandwidth_policy_configurations[0].schedule.days_of_week | length == 2
+      - result.response.bandwidth_policy_configurations[1].max_egress_rate.unit == "GIGA_BYTES_PER_SEC"
+    fail_msg: Update replication bandwidth policy failed
+    success_msg: Update replication bandwidth policy passed
+
+# -------------------------------------------------------------------------
+# Idempotency: update with same values
+# -------------------------------------------------------------------------
+- name: Idempotency check - update with same values
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    ext_id: "{{ rbp_ext_id_full }}"
+    name: "{{ rbp_name_updated }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 999
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "09h:00m"
+          end_time_of_day: "17h:00m"
+          days_of_week:
+            - MONDAY
+            - FRIDAY
+      - max_egress_rate:
+          value: 5
+          unit: GIGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "20h:00m"
+          end_time_of_day: "23h:00m"
+          days_of_week:
+            - SATURDAY
+            - SUNDAY
+  register: result
+  ignore_errors: true
+
+- name: Idempotency status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Nothing to change."
+    fail_msg: Idempotency failed
+    success_msg: Idempotency passed
+
+# -------------------------------------------------------------------------
+# Verify source_location immutable (unsupported update field)
+# -------------------------------------------------------------------------
+- name: Attempt to update immutable source_location
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    ext_id: "{{ rbp_ext_id_full }}"
+    name: "{{ rbp_name_updated }}"
+    source_location:
+      domain_manager_ext_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+      source_sub_location_ext_id: "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 999
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "09h:00m"
+          end_time_of_day: "17h:00m"
+  register: result
+  ignore_errors: true
+
+- name: Immutable field status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+      - result.msg is defined
+    fail_msg: Immutable field update should be blocked
+    success_msg: Immutable field correctly blocked
+
+# -------------------------------------------------------------------------
+# Negative: invalid ext_id
+# -------------------------------------------------------------------------
+- name: Update with invalid ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    ext_id: "00000000-0000-0000-0000-000000000000"
+    name: "invalid_ext"
+    source_location:
+      domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+      source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+    target_locations:
+      - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+  register: result
+  ignore_errors: true
+
+- name: Invalid ext_id update status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Invalid ext_id should fail
+    success_msg: Invalid ext_id correctly failed
+
+# -------------------------------------------------------------------------
+# Delete with check_mode
+# -------------------------------------------------------------------------
+- name: Delete replication bandwidth policy with check mode
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: absent
+    ext_id: "{{ rbp_ext_id_min }}"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Delete check mode status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg is defined
+      - "'will be deleted' in result.msg"
+    fail_msg: Delete check mode failed
+    success_msg: Delete check mode passed
+
+# -------------------------------------------------------------------------
+# Delete live
+# -------------------------------------------------------------------------
+- name: Delete replication bandwidth policies
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.results | length == todelete | length
+    fail_msg: Delete failed
+    success_msg: Delete passed
+
+# -------------------------------------------------------------------------
+# Negative delete with invalid ext_id
+# -------------------------------------------------------------------------
+- name: Delete with invalid ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: absent
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Delete invalid ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Delete invalid ext_id should fail
+    success_msg: Delete invalid ext_id correctly failed
+
+- name: Delete with missing ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: absent
+  register: result
+  ignore_errors: true
+
+- name: Delete missing ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Delete missing ext_id should fail
+    success_msg: Delete missing ext_id correctly failed

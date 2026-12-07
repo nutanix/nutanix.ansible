@@ -1,0 +1,99 @@
+---
+- name: Replication Bandwidth Policies playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+
+  tasks:
+    - name: Create replication bandwidth policy
+      nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+        state: present
+        name: "ProductionBandwidthPolicy"
+        source_location:
+          domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+          source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+        target_locations:
+          - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+            target_sub_locations:
+              - cluster_ext_id: "099ec61e-299a-4952-bd19-b193f5c732fe"
+        bandwidth_policy_configurations:
+          - max_egress_rate:
+              value: 1000
+              unit: MEGA_BYTES_PER_SEC
+            schedule:
+              start_time_of_day: "14h:30m"
+              end_time_of_day: "22h:00m"
+              days_of_week:
+                - SUNDAY
+      register: result
+      ignore_errors: true
+
+    - name: Set replication bandwidth policy ext_id
+      ansible.builtin.set_fact:
+        replication_bandwidth_policy_ext_id: "{{ result.response.ext_id | default(result.ext_id) }}"
+
+    - name: Get replication bandwidth policy using ext_id
+      nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+        ext_id: "{{ replication_bandwidth_policy_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List all replication bandwidth policies
+      nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+      register: result
+      ignore_errors: true
+
+    - name: List replication bandwidth policies with filter
+      nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+        filter: "name eq 'ProductionBandwidthPolicy'"
+      register: result
+      ignore_errors: true
+
+    - name: List replication bandwidth policies with limit
+      nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List all replication bandwidth policies with fetch_all
+      nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: Update replication bandwidth policy
+      nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+        state: present
+        ext_id: "{{ replication_bandwidth_policy_ext_id }}"
+        name: "ProductionBandwidthPolicyUpdated"
+        source_location:
+          domain_manager_ext_id: "1005ec76-410f-4993-8120-01e840c19402"
+          source_sub_location_ext_id: "11c02b47-ae86-403c-bf2d-ba6f8e1a0a97"
+        target_locations:
+          - domain_manager_ext_id: "356afba3-e6f8-4ff9-a016-57a8255afed1"
+            target_sub_locations:
+              - cluster_ext_id: "099ec61e-299a-4952-bd19-b193f5c732fe"
+        bandwidth_policy_configurations:
+          - max_egress_rate:
+              value: 2000
+              unit: GIGA_BYTES_PER_SEC
+            schedule:
+              start_time_of_day: "10h:00m"
+              end_time_of_day: "18h:00m"
+              days_of_week:
+                - MONDAY
+                - TUESDAY
+      register: result
+      ignore_errors: true
+
+    - name: Delete replication bandwidth policy
+      nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+        state: absent
+        ext_id: "{{ replication_bandwidth_policy_ext_id }}"
+      register: result
+      ignore_errors: true

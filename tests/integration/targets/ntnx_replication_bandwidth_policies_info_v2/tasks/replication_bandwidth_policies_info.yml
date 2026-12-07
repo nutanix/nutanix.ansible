@@ -1,0 +1,205 @@
+---
+- name: Start ntnx_replication_bandwidth_policies_info_v2 tests
+  ansible.builtin.debug:
+    msg: start ntnx_replication_bandwidth_policies_info_v2 tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+    suffix_name: "ansible-rbpi"
+    todelete: []
+
+- name: Set policy names
+  ansible.builtin.set_fact:
+    rbp_name: "rbp_{{ suffix_name }}_{{ random_name }}"
+
+- name: Try to fetch clusters for domain manager discovery
+  nutanix.ncp.ntnx_clusters_info_v2:
+  register: clusters_info
+  ignore_errors: true
+
+- name: Set source and target location facts
+  ansible.builtin.set_fact:
+    source_domain_manager_ext_id: "{{ clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '1005ec76-410f-4993-8120-01e840c19402' }}"
+    source_sub_location_ext_id: "{{ clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '11c02b47-ae86-403c-bf2d-ba6f8e1a0a97' }}"
+    target_domain_manager_ext_id: "{{ clusters_info.response[1].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 1) else (clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '356afba3-e6f8-4ff9-a016-57a8255afed1') }}"
+    target_cluster_ext_id: "{{ clusters_info.response[1].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 1) else (clusters_info.response[0].ext_id if (clusters_info is defined and clusters_info.response is defined and clusters_info.response | length > 0) else '099ec61e-299a-4952-bd19-b193f5c732fe') }}"
+
+# Create a policy to test info against
+- name: Create replication bandwidth policy for info tests
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: present
+    name: "{{ rbp_name }}"
+    source_location:
+      domain_manager_ext_id: "{{ source_domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_sub_location_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ target_domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ target_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "14h:30m"
+          end_time_of_day: "22h:00m"
+          days_of_week:
+            - SUNDAY
+  register: create_result
+  ignore_errors: true
+
+- name: Create for info status
+  ansible.builtin.assert:
+    that:
+      - create_result is defined
+      - create_result.changed == true
+      - create_result.failed == false
+      - create_result.ext_id is defined
+      - create_result.response.name == "{{ rbp_name }}"
+    fail_msg: Create for info failed
+    success_msg: Create for info passed
+
+- name: Set ext_id
+  ansible.builtin.set_fact:
+    rbp_ext_id: "{{ create_result.ext_id }}"
+    todelete: "{{ todelete + [create_result.ext_id] }}"
+
+# -------------------------------------------------------------------------
+# Get by ID
+# -------------------------------------------------------------------------
+- name: Get replication bandwidth policy using ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    ext_id: "{{ rbp_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Get by ext_id status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - result.response is defined
+      - result.response.ext_id == "{{ rbp_ext_id }}"
+      - result.response.name == "{{ rbp_name }}"
+      - result.response.source_location.domain_manager_ext_id == source_domain_manager_ext_id
+      - result.response.source_location.source_sub_location_ext_id == source_sub_location_ext_id
+      - result.response.target_locations | length >= 1
+      - result.response.bandwidth_policy_configurations | length == 1
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 100
+      - result.ext_id == "{{ rbp_ext_id }}"
+    fail_msg: Get by ext_id failed
+    success_msg: Get by ext_id passed
+
+- name: Get replication bandwidth policy with invalid ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get with invalid ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Get with invalid ext_id should fail
+    success_msg: Get with invalid ext_id correctly failed
+
+# -------------------------------------------------------------------------
+# List all
+# -------------------------------------------------------------------------
+- name: List all replication bandwidth policies
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - result.response is defined
+      - result.response | length > 0
+      - result.total_available_results is defined
+      - result.total_available_results | int >= 1
+    fail_msg: List all failed
+    success_msg: List all passed
+
+# -------------------------------------------------------------------------
+# List with filter
+# -------------------------------------------------------------------------
+- name: List replication bandwidth policies with filter
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    filter: "name eq '{{ rbp_name }}'"
+  register: result
+  ignore_errors: true
+
+- name: List with filter status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - result.response is defined
+      - result.response | length == 1
+      - result.response[0].name == "{{ rbp_name }}"
+      - result.response[0].ext_id == "{{ rbp_ext_id }}"
+    fail_msg: List with filter failed
+    success_msg: List with filter passed
+
+# -------------------------------------------------------------------------
+# List with limit
+# -------------------------------------------------------------------------
+- name: List replication bandwidth policies with limit
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List with limit status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - result.response is defined
+      - result.response | length == 1
+    fail_msg: List with limit failed
+    success_msg: List with limit passed
+
+# -------------------------------------------------------------------------
+# List with fetch_all
+# -------------------------------------------------------------------------
+- name: List replication bandwidth policies with fetch_all
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    fetch_all: true
+  register: fetch_all_result
+  ignore_errors: true
+
+- name: List with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - fetch_all_result is defined
+      - fetch_all_result.failed == false
+      - fetch_all_result.response is defined
+      - fetch_all_result.total_available_results is defined
+      - (fetch_all_result.response | length) == (fetch_all_result.total_available_results | int)
+    fail_msg: List with fetch_all failed
+    success_msg: List with fetch_all passed
+
+# -------------------------------------------------------------------------
+# Cleanup
+# -------------------------------------------------------------------------
+- name: Delete replication bandwidth policy created for info tests
+  nutanix.ncp.ntnx_replication_bandwidth_policies_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+    fail_msg: Cleanup delete failed
+    success_msg: Cleanup delete passed
