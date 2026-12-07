@@ -15,7 +15,8 @@ short_description: Fetch hardware providers and connection resources info in Nut
 version_added: 2.7.0
 description:
   - This module allows you to fetch hardware providers, connections, discovered nodes,
-    and resource pools (IP, MAC, server identity) info in Nutanix Foundation Central.
+    resource pools (IP, MAC, server identity), pre-configured network settings and
+    server models info in Nutanix Foundation Central.
   - The specific datasource is selected based on which identifiers are provided and the
     C(resource_type) parameter.
   - This module uses PC v4 APIs based SDKs
@@ -36,6 +37,8 @@ options:
       - C(ip_pool) fetches IP address pools.
       - C(mac_pool) fetches MAC address pools.
       - C(server_identity_pool) fetches server identity pools.
+      - C(pre_configured_network_settings) fetches pre-configured network settings.
+      - C(server_model) fetches server models.
     type: str
     choices:
       - connection
@@ -43,6 +46,8 @@ options:
       - ip_pool
       - mac_pool
       - server_identity_pool
+      - pre_configured_network_settings
+      - server_model
     default: connection
     required: false
   ext_id:
@@ -246,6 +251,56 @@ EXAMPLES = r"""
     ext_id: "3f4a6d0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
   register: result
   ignore_errors: true
+
+- name: List pre-configured network settings for a connection
+  nutanix.ncp.ntnx_hardware_providers_info_v2:
+    nutanix_host: "{{ foundation_host }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    resource_type: pre_configured_network_settings
+    hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
+    connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
+  register: result
+  ignore_errors: true
+
+- name: Get pre-configured network settings by ext_id
+  nutanix.ncp.ntnx_hardware_providers_info_v2:
+    nutanix_host: "{{ foundation_host }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    resource_type: pre_configured_network_settings
+    hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
+    connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
+    ext_id: "3f4a6d0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+  register: result
+  ignore_errors: true
+
+- name: List server models for a connection
+  nutanix.ncp.ntnx_hardware_providers_info_v2:
+    nutanix_host: "{{ foundation_host }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    resource_type: server_model
+    hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
+    connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
+  register: result
+  ignore_errors: true
+
+- name: Get a server model by ext_id
+  nutanix.ncp.ntnx_hardware_providers_info_v2:
+    nutanix_host: "{{ foundation_host }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    resource_type: server_model
+    hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
+    connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
+    ext_id: "3f4a6d0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+  register: result
+  ignore_errors: true
 """
 
 RETURN = r"""
@@ -319,7 +374,9 @@ from ..module_utils.v4.lcm.helpers import (  # noqa: E402
     get_hardware_provider,
     get_ip_pool,
     get_mac_pool,
+    get_pre_configured_network_settings,
     get_server_identity_pool,
+    get_server_model,
 )
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
@@ -342,6 +399,8 @@ def get_module_spec():
                 "ip_pool",
                 "mac_pool",
                 "server_identity_pool",
+                "pre_configured_network_settings",
+                "server_model",
             ],
             default="connection",
         ),
@@ -544,12 +603,76 @@ def list_server_identity_pools(module, api_instance, result):
     _set_list_response(result, resp)
 
 
+def get_pre_configured_network_settings_using_ext_id(module, api_instance, result):
+    hardware_provider_ext_id = module.params.get("hardware_provider_ext_id")
+    connection_ext_id = module.params.get("connection_ext_id")
+    ext_id = module.params.get("ext_id")
+    resp = get_pre_configured_network_settings(
+        module, api_instance, hardware_provider_ext_id, connection_ext_id, ext_id
+    )
+    result["ext_id"] = ext_id
+    result["response"] = strip_internal_attributes(resp.to_dict())
+
+
+def list_pre_configured_network_settings(module, api_instance, result):
+    hardware_provider_ext_id = module.params.get("hardware_provider_ext_id")
+    connection_ext_id = module.params.get("connection_ext_id")
+    kwargs = _get_kwargs(module, result)
+    try:
+        resp = list_entities(
+            list_fn=api_instance.list_pre_configured_network_settings_by_connection_id,
+            kwargs=kwargs,
+            hardwareProviderExtId=hardware_provider_ext_id,
+            connectionExtId=connection_ext_id,
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching pre-configured network settings info",
+        )
+    _set_list_response(result, resp)
+
+
+def get_server_model_using_ext_id(module, api_instance, result):
+    hardware_provider_ext_id = module.params.get("hardware_provider_ext_id")
+    connection_ext_id = module.params.get("connection_ext_id")
+    ext_id = module.params.get("ext_id")
+    resp = get_server_model(
+        module, api_instance, hardware_provider_ext_id, connection_ext_id, ext_id
+    )
+    result["ext_id"] = ext_id
+    result["response"] = strip_internal_attributes(resp.to_dict())
+
+
+def list_server_models(module, api_instance, result):
+    hardware_provider_ext_id = module.params.get("hardware_provider_ext_id")
+    connection_ext_id = module.params.get("connection_ext_id")
+    kwargs = _get_kwargs(module, result)
+    try:
+        resp = list_entities(
+            list_fn=api_instance.list_server_models_by_connection_id,
+            kwargs=kwargs,
+            hardwareProviderExtId=hardware_provider_ext_id,
+            connectionExtId=connection_ext_id,
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching server models info",
+        )
+    _set_list_response(result, resp)
+
+
 # Dispatch tables for connection-scoped resource datasources.
 _GET_BY_ID_DISPATCH = {
     "node": get_node_using_ext_id,
     "ip_pool": get_ip_pool_using_ext_id,
     "mac_pool": get_mac_pool_using_ext_id,
     "server_identity_pool": get_server_identity_pool_using_ext_id,
+    "pre_configured_network_settings": get_pre_configured_network_settings_using_ext_id,
+    "server_model": get_server_model_using_ext_id,
 }
 
 _LIST_DISPATCH = {
@@ -557,6 +680,8 @@ _LIST_DISPATCH = {
     "ip_pool": list_ip_pools,
     "mac_pool": list_mac_pools,
     "server_identity_pool": list_server_identity_pools,
+    "pre_configured_network_settings": list_pre_configured_network_settings,
+    "server_model": list_server_models,
 }
 
 
