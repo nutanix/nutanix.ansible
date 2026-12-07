@@ -486,6 +486,66 @@ def get_server_identity_pool(
         )
 
 
+def get_pre_configured_network_settings(
+    module, api_instance, hardware_provider_ext_id, connection_ext_id, ext_id
+):
+    """
+    This method will return pre-configured network settings using its
+    external identifier.
+    Args:
+        module (object): Ansible module object
+        api_instance (object): Hardware providers api instance
+        hardware_provider_ext_id (str): External id of the hardware provider
+        connection_ext_id (str): External id of the connection
+        ext_id (str): External id of the pre-configured network settings
+    Returns:
+        pre_configured_network_settings (object): Pre-configured network
+            settings info
+    """
+    try:
+        return api_instance.get_pre_configured_network_settings_by_id(
+            hardwareProviderExtId=hardware_provider_ext_id,
+            connectionExtId=connection_ext_id,
+            extId=ext_id,
+        ).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching pre-configured network "
+            "settings info using external identifier",
+        )
+
+
+def get_server_model(
+    module, api_instance, hardware_provider_ext_id, connection_ext_id, ext_id
+):
+    """
+    This method will return a server model using its external identifier.
+    Args:
+        module (object): Ansible module object
+        api_instance (object): Hardware providers api instance
+        hardware_provider_ext_id (str): External id of the hardware provider
+        connection_ext_id (str): External id of the connection
+        ext_id (str): External id of the server model
+    Returns:
+        server_model (object): Server model info
+    """
+    try:
+        return api_instance.get_server_model_by_id(
+            hardwareProviderExtId=hardware_provider_ext_id,
+            connectionExtId=connection_ext_id,
+            extId=ext_id,
+        ).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching server model info "
+            "using external identifier of the server model",
+        )
+
+
 def get_installer_image(module, api_instance, ext_id):
     """
     This method will return an LCM installer image using its external ID.
