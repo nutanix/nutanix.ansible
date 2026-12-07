@@ -8,7 +8,7 @@ from __future__ import absolute_import, division, print_function
 __metaclass__ = type
 
 DOCUMENTATION = r"""
-module: ntnx_saml_sp_metadata_info_v2
+module: ntnx_saml_sp_metadata_download_v2
 short_description: Download SAML SP metadata
 version_added: 2.7.0
 description:
@@ -49,11 +49,19 @@ author:
 
 EXAMPLES = r"""
 - name: Download SAML SP metadata
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
 
 - name: Download SAML SP metadata to a specific destination path
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     dest: "/tmp/saml_sp_metadata.xml"
   register: result
 """
@@ -87,9 +95,6 @@ failed:
     sample: false
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
-import tempfile  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
@@ -98,6 +103,10 @@ from ..module_utils.v4.iam.api_client import (  # noqa: E402
     get_identity_provider_api_instance,
 )
 from ..module_utils.v4.iam.helpers import get_saml_sp_metadata  # noqa: E402
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    save_downloaded_response,
+)
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -125,49 +134,18 @@ def get_saml_sp_metadata_info(module, identity_providers_api, result):
             result["msg"] = "SAML SP metadata will be downloaded."
         return
 
-    if dest:
-        dest_dir = os.path.dirname(os.path.abspath(dest))
-        if not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-        identity_providers_api.api_client.configuration.download_directory = dest_dir
-
+    prepare_sdk_download_directory(identity_providers_api, dest)
     resp = get_saml_sp_metadata(module, identity_providers_api)
-
-    data = resp.data
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    # text/xml responses return raw body bytes instead of a file path
-    if not downloaded_path:
-        if isinstance(data, (bytes, bytearray)):
-            content = bytes(data)
-        elif isinstance(data, str):
-            content = data.encode("utf-8")
-        else:
-            content = None
-        if content is None:
-            module.fail_json(
-                msg="Failed to determine the downloaded SAML SP metadata file path",
-                **result,
-            )
-        download_dir = (
-            identity_providers_api.api_client.configuration.download_directory
-        )
-        if not os.path.isdir(download_dir):
-            os.makedirs(download_dir)
-        fd, downloaded_path = tempfile.mkstemp(
-            prefix="saml_sp_metadata_", suffix=".xml", dir=download_dir
-        )
-        with os.fdopen(fd, "wb") as f:
-            f.write(content)
-
-    downloaded_path = str(downloaded_path)
-    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
-        shutil.move(downloaded_path, dest)
-        downloaded_path = dest
-
+    downloaded_path = save_downloaded_response(
+        module,
+        identity_providers_api,
+        resp.data,
+        dest=dest,
+        result=result,
+        fail_msg="Failed to determine the downloaded SAML SP metadata file path",
+        temp_prefix="saml_sp_metadata_",
+        temp_suffix=".xml",
+    )
     result["response"] = {"path": downloaded_path}
 
 

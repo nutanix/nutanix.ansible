@@ -186,7 +186,6 @@
     fail_msg: " Unable to fetch saml using filter name "
     success_msg: " saml fetched using filter name successfully "
 
-
 ########################################################################
 
 - name: List all SAML identity providers with fetch_all
@@ -376,7 +375,7 @@
 # SAML SP metadata download and IdP SP metadata download
 ########################################################################
 - name: Download SAML SP metadata with dest path using check mode
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
     dest: "/tmp/ansible_saml_sp_metadata_check.xml"
   register: result
   check_mode: true
@@ -394,7 +393,7 @@
     fail_msg: "Download SAML SP metadata with dest path using check mode failed"
 
 - name: Download SAML SP metadata without dest path using check mode
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
   register: result
   check_mode: true
   ignore_errors: true
@@ -409,7 +408,7 @@
     fail_msg: "Download SAML SP metadata without dest path using check mode failed"
 
 - name: Download SAML SP metadata to a destination path
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
     dest: "/tmp/ansible_saml_sp_metadata.xml"
   register: result
   ignore_errors: true
@@ -453,7 +452,7 @@
     fail_msg: "Downloaded SAML SP metadata file is not removed successfully"
 
 - name: Download SAML SP metadata without a destination path
-  nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+  nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
   register: result
   ignore_errors: true
 

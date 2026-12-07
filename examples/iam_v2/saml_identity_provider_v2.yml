@@ -112,12 +112,12 @@
       ignore_errors: true
 
     - name: Download SAML SP metadata
-      nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+      nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
       register: result
       ignore_errors: true
 
     - name: Download SAML SP metadata to a destination path
-      nutanix.ncp.ntnx_saml_sp_metadata_info_v2:
+      nutanix.ncp.ntnx_saml_sp_metadata_download_v2:
         dest: "/tmp/saml_sp_metadata.xml"
       register: result
       ignore_errors: true
