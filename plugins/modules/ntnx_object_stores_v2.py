@@ -179,6 +179,219 @@ options:
             - Used to allow access from external clients.
         type: str
         required: false
+    public_network_config:
+        description:
+            - Public network IP configuration of the Object store.
+            - Required for Object store deployments without load balancer(s).
+        type: dict
+        required: false
+        suboptions:
+            ipv4:
+                description:
+                    - IPv4 network configuration for the public network.
+                type: dict
+                required: false
+                suboptions:
+                    ip_subnet:
+                        description:
+                            - IPv4 subnet of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            ip:
+                                description:
+                                    - Network address of the IPv4 subnet.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv4 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv4 address.
+                                        type: int
+                                        default: 32
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv4 subnet.
+                                type: int
+                    default_gateway_ip:
+                        description:
+                            - Default gateway IPv4 address of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            value:
+                                description:
+                                    - IPv4 address value of the gateway.
+                                type: str
+                                required: true
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv4 address.
+                                type: int
+                                default: 32
+                    dhcp_server_address:
+                        description:
+                            - DHCP server IPv4 address of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            value:
+                                description:
+                                    - IPv4 address value of the DHCP server.
+                                type: str
+                                required: true
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv4 address.
+                                type: int
+                                default: 32
+                    pool_list:
+                        description:
+                            - List of IPv4 address pools for the public network.
+                        type: list
+                        elements: dict
+                        required: false
+                        suboptions:
+                            start_ip:
+                                description:
+                                    - Starting IPv4 address of the pool.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv4 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv4 address.
+                                        type: int
+                                        default: 32
+                            end_ip:
+                                description:
+                                    - Ending IPv4 address of the pool.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv4 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv4 address.
+                                        type: int
+                                        default: 32
+            ipv6:
+                description:
+                    - IPv6 network configuration for the public network.
+                type: dict
+                required: false
+                suboptions:
+                    ip_subnet:
+                        description:
+                            - IPv6 subnet of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            ip:
+                                description:
+                                    - Network address of the IPv6 subnet.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv6 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv6 address.
+                                        type: int
+                                        default: 128
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv6 subnet.
+                                type: int
+                    default_gateway_ip:
+                        description:
+                            - Default gateway IPv6 address of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            value:
+                                description:
+                                    - IPv6 address value of the gateway.
+                                type: str
+                                required: true
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv6 address.
+                                type: int
+                                default: 128
+                    dhcp_server_address:
+                        description:
+                            - DHCP server IPv6 address of the public network.
+                        type: dict
+                        required: false
+                        suboptions:
+                            value:
+                                description:
+                                    - IPv6 address value of the DHCP server.
+                                type: str
+                                required: true
+                            prefix_length:
+                                description:
+                                    - Prefix length of the IPv6 address.
+                                type: int
+                                default: 128
+                    pool_list:
+                        description:
+                            - List of IPv6 address pools for the public network.
+                        type: list
+                        elements: dict
+                        required: false
+                        suboptions:
+                            start_ip:
+                                description:
+                                    - Starting IPv6 address of the pool.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv6 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv6 address.
+                                        type: int
+                                        default: 128
+                            end_ip:
+                                description:
+                                    - Ending IPv6 address of the pool.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    value:
+                                        description:
+                                            - IPv6 address value.
+                                        type: str
+                                        required: true
+                                    prefix_length:
+                                        description:
+                                            - Prefix length of the IPv6 address.
+                                        type: int
+                                        default: 128
     public_network_ips:
         description:
             - A list of static IP addresses used as public IPs to access the Object store.
@@ -254,6 +467,14 @@ EXAMPLES = r"""
       ipv4:
         value: "10.10.10.125"
     public_network_reference: "313c37c1-6f1d-4520-9245-528e3162af5c"
+    public_network_config:
+      ipv4:
+        ip_subnet:
+          ip:
+            value: "10.10.10.0"
+          prefix_length: 24
+        default_gateway_ip:
+          value: "10.10.10.1"
     public_network_ips:
       - ipv4:
           value: "10.10.10.126"
@@ -277,6 +498,14 @@ EXAMPLES = r"""
       ipv4:
         value: "10.10.10.125"
     public_network_reference: "313c37c1-6f1d-4520-9245-528e3162af5c"
+    public_network_config:
+      ipv4:
+        ip_subnet:
+          ip:
+            value: "10.10.10.0"
+          prefix_length: 24
+        default_gateway_ip:
+          value: "10.10.10.1"
     public_network_ips:
       - ipv4:
           value: "10.10.10.126"
