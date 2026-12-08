@@ -5,6 +5,8 @@ from __future__ import absolute_import, division, print_function
 
 import json
 import os
+import shutil
+import tempfile
 
 try:
     # Python 3
@@ -634,3 +636,92 @@ def list_entities(
         current_page += 1
 
     return ListEntitiesResponse(entities, metadata)
+
+
+def prepare_sdk_download_directory(api_instance, dest):
+    """
+    Point the SDK download_directory at dest's parent when dest is set.
+
+    Call this before the download API so octet-stream responses are written
+    into the intended directory. Creates the parent directory if missing.
+
+    Args:
+        api_instance: SDK API instance with api_client.configuration
+        dest (str|None): Optional destination file path
+
+    Returns:
+        str|None: Absolute parent directory when dest is set, else None
+    """
+    if not dest:
+        return None
+    dest_dir = os.path.dirname(os.path.abspath(dest))
+    if dest_dir and not os.path.isdir(dest_dir):
+        os.makedirs(dest_dir)
+    api_instance.api_client.configuration.download_directory = dest_dir
+    return dest_dir
+
+
+def save_downloaded_response(
+    module,
+    api_instance,
+    data,
+    dest=None,
+    result=None,
+    fail_msg="Failed to determine the downloaded file path",
+    temp_prefix="download_",
+    temp_suffix="",
+):
+    """
+    Normalize a v4 SDK download response into a local file path.
+
+    Handles both:
+    - Binary/file downloads where the SDK already wrote a file and returns
+      data.path (dict key or attribute), e.g. application/octet-stream
+    - Text/bytes bodies (e.g. text/xml) with no path: persist under the
+      configured download_directory, then optionally move to dest
+
+    Args:
+        module: Ansible module
+        api_instance: SDK API instance (for download_directory)
+        data: resp.data from the download API
+        dest (str|None): Optional final destination path
+        result (dict|None): Result dict passed to fail_json on error
+        fail_msg (str): Message when path/content cannot be determined
+        temp_prefix (str): Prefix for tempfile when persisting bytes
+        temp_suffix (str): Suffix for tempfile when persisting bytes
+
+    Returns:
+        str: Final local file path
+    """
+    if result is None:
+        result = {}
+
+    if isinstance(data, dict):
+        downloaded_path = data.get("path")
+    else:
+        downloaded_path = getattr(data, "path", None)
+
+    if not downloaded_path:
+        if isinstance(data, (bytes, bytearray)):
+            content = bytes(data)
+        elif isinstance(data, str):
+            content = data.encode("utf-8")
+        else:
+            content = None
+        if content is None:
+            module.fail_json(msg=fail_msg, **result)
+
+        download_dir = api_instance.api_client.configuration.download_directory
+        if not os.path.isdir(download_dir):
+            os.makedirs(download_dir)
+        fd, downloaded_path = tempfile.mkstemp(
+            prefix=temp_prefix, suffix=temp_suffix, dir=download_dir
+        )
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+
+    downloaded_path = str(downloaded_path)
+    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
+        shutil.move(downloaded_path, dest)
+        downloaded_path = dest
+    return downloaded_path
