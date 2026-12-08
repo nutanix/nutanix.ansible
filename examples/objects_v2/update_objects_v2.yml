@@ -34,14 +34,6 @@
             uuid: "313c37c1-6f1d-4520-9245-528e3162af5c"
             IPs:
               - "10.44.77.123"
-          public_network_config:
-            ipv4:
-              ip_subnet:
-                ip:
-                  value: "10.44.76.0"
-                prefix_length: 22
-              default_gateway_ip:
-                value: "10.44.76.1"
         api_ip: 10.22.75.43
         api_port: 9440
         username: username
@@ -66,7 +58,6 @@
         public_network_ips:
           - ipv4:
               value: "{{ objects.public_network_reference.IPs[0] }}"
-        public_network_config: "{{ objects.public_network_config }}"
         total_capacity_gi_b: "{{ objects.total_capacity_gi_b }}"
       register: result
 # currently, delete object store is not supported since you need to delete bucket first
