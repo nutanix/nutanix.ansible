@@ -1,0 +1,41 @@
+---
+- name: LCM Installs playbook. Perform an install operation on one or more LCM entities.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        cluster_ext_id: "<cluster_ext_id>"
+        entity_uuid: "<entity_uuid>"
+        install_version: "<install_version>"
+
+    - name: Perform an install operation on an LCM entity
+      nutanix.ncp.ntnx_lcm_installs_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        entity_install_spec:
+          - entity_uuid: "{{ entity_uuid }}"
+            install_version: "{{ install_version }}"
+      register: install_result
+
+    - name: Print install operation result
+      ansible.builtin.debug:
+        msg: "{{ install_result }}"
+
+    - name: Perform an install operation with a maximum wait time
+      nutanix.ncp.ntnx_lcm_installs_v2:
+        cluster_ext_id: "{{ cluster_ext_id }}"
+        entity_install_spec:
+          - entity_uuid: "{{ entity_uuid }}"
+            install_version: "{{ install_version }}"
+        max_wait_time_in_secs: 3600
+      register: install_with_wait_result
+
+    - name: Print install operation with wait result
+      ansible.builtin.debug:
+        msg: "{{ install_with_wait_result }}"

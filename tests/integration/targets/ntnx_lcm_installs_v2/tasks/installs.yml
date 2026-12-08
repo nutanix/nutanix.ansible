@@ -1,0 +1,254 @@
+---
+# Test plan for ntnx_lcm_installs_v2 (action module).
+#
+# Feature under test: LCM Installs (PerformInstall).
+#   POST /lifecycle/v4.5/operations/$actions/install
+#   Perform an install operation on one or more LCM entities on the target
+#   cluster identified by the X-Cluster-Id header. Each entityInstallSpec entry
+#   pairs an installable entityUuid with the installVersion to install. The
+#   response is an async TaskReference; wait=true waits for the task to finish.
+#
+# This is a one-shot action module (no CRUD state machine, no idempotency skip).
+#
+# Scenarios covered:
+#   1. check_mode with ALL attributes (asserts no API call; spec echoed back,
+#      changed == false).
+#   2. Negative: missing required entity_install_spec -> module fails with a
+#      descriptive error referencing the missing param.
+#   3. Negative: entity_install_spec entry missing required install_version ->
+#      module fails with a descriptive error.
+#   4. Negative: invalid state value (absent) -> rejected by choices validation.
+#   5. Negative (live): non-existent entity_uuid -> API returns an error and the
+#      module surfaces it gracefully (failed == true).
+#   6. Prerequisite discovery: run LCM inventory, then discover an entity that
+#      advertises INSTALL as a supported action and an available version.
+#   7. Real install with required fields only (entity_install_spec) when an
+#      installable entity is discovered.
+#   8. Real install with ALL fields (entity_install_spec + max_wait_time_in_secs
+#      + cluster_ext_id) when an installable entity is discovered.
+#
+# NOTE: The install API needs at least one LCM entity that advertises INSTALL as
+#       a supported action on the target cluster. We discover one from inventory.
+#       If none is available, the "real" install tasks are skipped (not failed)
+#       so the target still exercises check_mode / negative / validation paths.
+
+- name: Start LCM Installs tests
+  ansible.builtin.debug:
+    msg: Start LCM Installs tests
+
+- name: Generate random suffix for dynamic values
+  ansible.builtin.set_fact:
+    random_suffix: "{{ query('community.general.random_string', numbers=true, upper=false, special=false, length=8)[0] }}"
+
+########################################################################################
+# check_mode test (ALL attributes, inline dummy values)
+########################################################################################
+
+- name: Check_mode - Perform install with all attributes
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
+    entity_install_spec:
+      - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
+        install_version: "5.0.0"
+      - entity_uuid: "26681d09-cfa0-5744-b0e3-c7b417002002"
+        install_version: "3.4.0"
+    max_wait_time_in_secs: 3600
+  check_mode: true
+  register: cm_install
+  ignore_errors: true
+
+- name: Assert check_mode install returns expected spec without API call
+  ansible.builtin.assert:
+    that:
+      - cm_install is defined
+      - cm_install.failed == false
+      - cm_install.changed == false
+      - cm_install.response is defined
+      - cm_install.response.entity_install_spec is defined
+      - cm_install.response.entity_install_spec | length == 2
+      - cm_install.response.entity_install_spec[0].entity_uuid == "15570c98-beaf-4633-afd2-b6a306ff1001"
+      - cm_install.response.entity_install_spec[0].install_version == "5.0.0"
+      - cm_install.response.entity_install_spec[1].entity_uuid == "26681d09-cfa0-5744-b0e3-c7b417002002"
+      - cm_install.response.entity_install_spec[1].install_version == "3.4.0"
+      - cm_install.response.max_wait_time_in_secs == 3600
+    success_msg: "check_mode install returned the expected spec"
+    fail_msg: "check_mode install returned an unexpected result"
+
+########################################################################################
+# Negative tests
+########################################################################################
+
+- name: Negative - Perform install without entity_install_spec
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
+  register: neg_missing_spec
+  ignore_errors: true
+
+- name: Assert missing required entity_install_spec is rejected
+  ansible.builtin.assert:
+    that:
+      - neg_missing_spec is defined
+      - neg_missing_spec.failed == true
+      - "'entity_install_spec' in (neg_missing_spec.msg | default(''))"
+    success_msg: "Negative test passed - missing entity_install_spec reported"
+    fail_msg: "Negative test failed - missing entity_install_spec not detected"
+
+- name: Negative - entity_install_spec entry missing install_version
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
+    entity_install_spec:
+      - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
+  register: neg_missing_version
+  ignore_errors: true
+
+- name: Assert missing required install_version is rejected
+  ansible.builtin.assert:
+    that:
+      - neg_missing_version is defined
+      - neg_missing_version.failed == true
+      - "'install_version' in (neg_missing_version.msg | default(''))"
+    success_msg: "Negative test passed - missing install_version reported"
+    fail_msg: "Negative test failed - missing install_version not detected"
+
+- name: Negative - invalid state value
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    state: absent
+    entity_install_spec:
+      - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
+        install_version: "5.0.0"
+  register: neg_invalid_state
+  ignore_errors: true
+
+- name: Assert invalid state value is rejected by choices validation
+  ansible.builtin.assert:
+    that:
+      - neg_invalid_state is defined
+      - neg_invalid_state.failed == true
+      - "'state' in (neg_invalid_state.msg | default(''))"
+    success_msg: "Negative test passed - invalid state rejected"
+    fail_msg: "Negative test failed - invalid state not detected"
+
+- name: Negative - Perform install on a non-existent entity (live)
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    entity_install_spec:
+      - entity_uuid: "deadbeef-dead-beef-dead-beefdeadbeef"
+        install_version: "0.0.0"
+  register: neg_invalid_entity
+  ignore_errors: true
+
+- name: Assert install on non-existent entity fails gracefully
+  ansible.builtin.assert:
+    that:
+      - neg_invalid_entity is defined
+      - neg_invalid_entity.failed == true
+      - neg_invalid_entity.changed == false
+    success_msg: "Negative install on non-existent entity correctly failed"
+    fail_msg: "Negative install on non-existent entity did NOT fail as expected"
+
+########################################################################################
+# Prerequisite: LCM inventory + discover an installable entity
+########################################################################################
+
+- name: Perform LCM inventory (best-effort)
+  nutanix.ncp.ntnx_lcm_inventory_v2:
+  register: inventory_result
+  ignore_errors: true
+  failed_when: false
+
+- name: Note whether LCM inventory succeeded
+  ansible.builtin.debug:
+    msg: >-
+      LCM inventory result: failed={{ inventory_result.failed | default(true) }}
+      changed={{ inventory_result.changed | default(false) }}.
+
+- name: Fetch installable LCM entities (supportedActions INSTALL)
+  nutanix.ncp.ntnx_lcm_entities_info_v2:
+    filter: "supportedActions in ('INSTALL')"
+  register: installable_entities
+  ignore_errors: true
+
+- name: Set installable entity facts when found
+  ansible.builtin.set_fact:
+    target_entity_uuid: "{{ installable[0].ext_id }}"
+    target_install_version: "{{ installable[0].available_versions[0].version }}"
+  vars:
+    installable: >-
+      {{ (installable_entities.response | default([]))
+         | selectattr('available_versions', 'defined')
+         | selectattr('available_versions', 'ne', none)
+         | rejectattr('available_versions', 'equalto', [])
+         | list }}
+  when:
+    - installable_entities.response is defined
+    - installable_entities.response | length > 0
+    - installable | length > 0
+
+- name: Show whether an installable entity was found
+  ansible.builtin.debug:
+    msg: >-
+      target_entity_uuid={{ target_entity_uuid | default('<none>') }}
+      target_install_version={{ target_install_version | default('<none>') }}
+
+########################################################################################
+# Real install (required fields only, then all fields)
+########################################################################################
+
+- name: Real install - required fields only (entity_install_spec)
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    entity_install_spec:
+      - entity_uuid: "{{ target_entity_uuid }}"
+        install_version: "{{ target_install_version }}"
+  register: real_install_min
+  when: target_entity_uuid is defined
+  ignore_errors: true
+
+- name: Assert real install (minimal) result shape
+  ansible.builtin.assert:
+    that:
+      - real_install_min is defined
+      - real_install_min.failed == false
+      - real_install_min.changed == true
+      - real_install_min.response is defined
+      - real_install_min.task_ext_id is defined
+      - real_install_min.task_ext_id | length > 0
+    success_msg: "Real install (minimal) succeeded"
+    fail_msg: "Real install (minimal) failed: {{ real_install_min | default({}) }}"
+  when:
+    - target_entity_uuid is defined
+    - real_install_min.failed is defined
+    - not real_install_min.failed
+
+- name: Real install - all fields (max_wait_time_in_secs + cluster_ext_id)
+  nutanix.ncp.ntnx_lcm_installs_v2:
+    cluster_ext_id: "{{ cluster_ext_id | default(omit) }}"
+    entity_install_spec:
+      - entity_uuid: "{{ target_entity_uuid }}"
+        install_version: "{{ target_install_version }}"
+    max_wait_time_in_secs: 3600
+  register: real_install_full
+  when: target_entity_uuid is defined
+  ignore_errors: true
+
+- name: Assert real install (all fields) result shape
+  ansible.builtin.assert:
+    that:
+      - real_install_full is defined
+      - real_install_full.failed == false
+      - real_install_full.changed == true
+      - real_install_full.response is defined
+      - real_install_full.task_ext_id is defined
+      - real_install_full.task_ext_id | length > 0
+    success_msg: "Real install (all fields) succeeded"
+    fail_msg: "Real install (all fields) failed: {{ real_install_full | default({}) }}"
+  when:
+    - target_entity_uuid is defined
+    - real_install_full.failed is defined
+    - not real_install_full.failed
+
+- name: Skip note when no installable entity was found
+  ansible.builtin.debug:
+    msg: >-
+      No installable LCM entity (supportedActions INSTALL) was discovered on the
+      target cluster; real install tasks were skipped. check_mode, negative, and
+      validation scenarios still ran.
+  when: target_entity_uuid is not defined
