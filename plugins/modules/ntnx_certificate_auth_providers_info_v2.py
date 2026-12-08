@@ -166,6 +166,7 @@ def get_module_spec():
         ext_id=dict(type="str"),
         limit=dict(type="int"),
         page=dict(type="int"),
+        fetch_all=dict(type="bool", default=False),
     )
     return module_args
 
