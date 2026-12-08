@@ -592,6 +592,23 @@
     fail_msg: "List all certificate authentication providers with limit failed"
     success_msg: "List all certificate authentication providers with limit passed"
 
+- name: List all certificate authentication providers with fetch_all
+  nutanix.ncp.ntnx_certificate_auth_providers_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all certificate authentication providers with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.total_available_results is defined
+      - (result.response | default([]) | length) == (result.total_available_results | int)
+    fail_msg: "Unable to list all certificate authentication providers with fetch_all"
+    success_msg: "Listed all certificate authentication providers with fetch_all successfully"
+
 ##############################################################################
 # Delete - Check Mode
 ##############################################################################

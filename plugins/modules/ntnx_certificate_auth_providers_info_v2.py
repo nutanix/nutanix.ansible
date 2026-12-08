@@ -39,6 +39,15 @@ options:
     type: int
     required: false
     default: 30000
+  fetch_all:
+    description:
+      - When C(true), lists all the entities available using pagination. C(page) and C(limit) are ignored
+      - When C(false), return a single page using the API default page size (50)
+        unless C(limit)/C(page) are set.
+      - Does not apply when fetching a single entity by C(ext_id).
+    type: bool
+    required: false
+    default: false
 author:
   - George Ghawali (@george-ghawali)
 extends_documentation_fragment:

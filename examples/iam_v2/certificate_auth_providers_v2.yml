@@ -5,8 +5,9 @@
 # 2. Update certificate authentication provider
 # 3. List all certificate authentication providers
 # 4. List all certificate authentication providers with page and limit
-# 5. Get specific certificate authentication provider
-# 6. Delete created certificate authentication provider
+# 5. List all certificate authentication providers with fetch_all
+# 6. Get specific certificate authentication provider
+# 7. Delete created certificate authentication provider
 
 - name: Certificate Authentication Provider playbook
   hosts: localhost
@@ -61,6 +62,12 @@
       nutanix.ncp.ntnx_certificate_auth_providers_info_v2:
         page: 0
         limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List all certificate authentication providers with fetch_all
+      nutanix.ncp.ntnx_certificate_auth_providers_info_v2:
+        fetch_all: true
       register: result
       ignore_errors: true
 
