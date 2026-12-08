@@ -9,10 +9,12 @@ __metaclass__ = type
 
 DOCUMENTATION = r"""
 module: ntnx_object_stores_data_movement_targets_v2
-short_description: Create a data movement target for a Nutanix Object store
+short_description: Create, Update, Delete a data movement target for a Nutanix Object store
 version_added: "2.7.0"
 description:
     - Create a new data movement target resource under the given Object store.
+    - Update an existing data movement target under the given Object store.
+    - Delete a data movement target under the given Object store.
     - Currently only remote Nutanix Objects data movement targets are supported.
     - This module uses PC v4 APIs based SDKs.
 notes:
@@ -22,17 +24,34 @@ notes:
     - >-
       B(Create Endpoint Object Store) -
       Required Roles: Objects Admin, Objects Editor, Prism Admin, Super Admin
+    - >-
+      B(Update Endpoint Object Store) -
+      Required Roles: Objects Admin, Objects Editor, Prism Admin, Super Admin
+    - >-
+      B(Delete Endpoint Object Store) -
+      Required Roles: Objects Admin, Objects Editor, Prism Admin, Super Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=objects)"
 options:
     state:
         description:
             - State of the module.
-            - If C(state) is C(present), the module will create the data movement target.
-            - If C(state) is C(absent), the module will fail.
+            - If C(state) is C(present) and C(ext_id) is not provided, the module
+              will create the data movement target.
+            - If C(state) is C(present) and C(ext_id) is provided, the module will
+              update the data movement target.
+            - If C(state) is C(absent) and C(ext_id) is provided, the module will
+              delete the data movement target.
         type: str
         choices:
             - present
+            - absent
         default: present
+    ext_id:
+        description:
+            - The External ID of the data movement target in the Object store.
+            - Required for update and delete operations.
+        type: str
+        required: false
     object_store_ext_id:
         description:
             - The External ID of the Object Store.
@@ -44,15 +63,17 @@ options:
             - The name can contain only letters, numbers, and hyphens but must begin
               with a letter and end with a letter or a number.
             - For example - C(data-movement-target-1).
+            - Required for create and update operations.
         type: str
-        required: true
+        required: false
     type:
         description:
             - The type of the data movement target in the Object store.
             - C(NTNX_OBJECTS) indicates the data movement target belongs to remote
               Nutanix Objects.
+            - Required for create and update operations.
         type: str
-        required: true
+        required: false
         choices:
             - NTNX_OBJECTS
     details:
@@ -60,8 +81,9 @@ options:
             - The details specific to the type of the data movement target in the
               Object store.
             - Exactly one of the oneOf variants must be supplied.
+            - Required for create and update operations.
         type: dict
-        required: true
+        required: false
         suboptions:
             ntnx_objects:
                 description:
@@ -173,14 +195,49 @@ EXAMPLES = r"""
           - ipv4:
               value: "10.10.10.11"
   register: result
+
+- name: Update a data movement target for an object store
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "8e36bec3-b4a4-427a-b54f-600604fd1e4c"
+    name: "data-movement-target-1-updated"
+    type: "NTNX_OBJECTS"
+    details:
+      ntnx_objects:
+        object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
+        object_store_fqdn:
+          value: "objects-1.pc.nutanix.com"
+        domain_manager_ext_id: "00062664-c65f-f854-65af-7cc25581f459"
+        object_store_public_network_ips:
+          - ipv4:
+              value: "10.10.10.20"
+  register: result
+
+- name: Delete a data movement target for an object store
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: absent
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "8e36bec3-b4a4-427a-b54f-600604fd1e4c"
+  register: result
 """
 
 RETURN = r"""
 response:
     description:
-        - Response for creating a data movement target.
-        - The create API returns the data movement target entity directly
-          (not a task reference).
+        - Response for creating, updating, or deleting a data movement target.
+        - For Create, the API returns the data movement target entity directly.
+        - For Update, if C(wait) is true it will contain the data movement target
+          details; if C(wait) is false it will contain the task details.
+        - For Delete, it will contain the task details.
     returned: always
     type: dict
     sample:
@@ -217,6 +274,12 @@ response:
             }
         }
 
+task_ext_id:
+    description: The external ID of the task.
+    returned: when the operation is update or delete
+    type: str
+    sample: "ZXJnb24=:90458bc7-a12b-4616-ac66-562fdb00c209"
+
 ext_id:
     description: The external ID of the data movement target.
     returned: always
@@ -228,6 +291,12 @@ changed:
     returned: always
     type: bool
     sample: true
+
+skipped:
+    description: This indicates whether the task was skipped
+    returned: when module is idempotent
+    type: bool
+    sample: false
 
 error:
     description: This indicates the error message if any error occurred
@@ -242,13 +311,14 @@ failed:
 
 msg:
     description: This indicates the message if any message occurred
-    returned: When there is an error or in check mode operation
+    returned: When there is an error, module is idempotent or in check mode operation
     type: str
     sample: "Api Exception raised while creating object store data movement target"
 """
 
 import traceback  # noqa: E402
 import warnings  # noqa: E402
+from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
@@ -256,7 +326,10 @@ from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.objects.api_client import (  # noqa: E402
     get_data_movement_targets_api_instance,
+    get_etag,
 )
+from ..module_utils.v4.objects.helpers import get_data_movement_target  # noqa: E402
+from ..module_utils.v4.prism.tasks import wait_for_completion  # noqa: E402
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
@@ -325,13 +398,13 @@ def get_module_spec():
         ),
     )
     module_args = dict(
-        state=dict(type="str", default="present", choices=["present"]),
+        state=dict(type="str", default="present", choices=["present", "absent"]),
+        ext_id=dict(type="str"),
         object_store_ext_id=dict(type="str", required=True),
-        name=dict(type="str", required=True),
-        type=dict(type="str", required=True, choices=["NTNX_OBJECTS"]),
+        name=dict(type="str"),
+        type=dict(type="str", choices=["NTNX_OBJECTS"]),
         details=dict(
             type="dict",
-            required=True,
             options=details_spec,
             obj={
                 "ntnx_objects": objects_sdk.NTNXObjectsDataMovementTarget,
@@ -378,10 +451,129 @@ def create_data_movement_target(module, data_movement_targets_api, result):
     result["changed"] = True
 
 
+def check_data_movement_target_idempotency(old_spec, update_spec):
+    old_spec = strip_internal_attributes(old_spec)
+    update_spec = strip_internal_attributes(update_spec)
+    return old_spec == update_spec
+
+
+def update_data_movement_target(module, data_movement_targets_api, result):
+    object_store_ext_id = module.params.get("object_store_ext_id")
+    ext_id = module.params.get("ext_id")
+    result["ext_id"] = ext_id
+    validate_required_params(module, ["name", "type", "details"])
+
+    old_spec = get_data_movement_target(
+        module, data_movement_targets_api, object_store_ext_id, ext_id
+    )
+
+    sg = SpecGenerator(module)
+    update_spec, err = sg.generate_spec(obj=deepcopy(old_spec))
+    if err:
+        result["error"] = err
+        module.fail_json(
+            msg="Failed generating object store data movement target update spec",
+            **result,
+        )
+
+    if module.check_mode:
+        result["response"] = strip_internal_attributes(update_spec.to_dict())
+        result["msg"] = (
+            "Data movement target with ext_id: {0} would be updated "
+            "(check mode).".format(ext_id)
+        )
+        return
+
+    if check_data_movement_target_idempotency(
+        old_spec.to_dict(), update_spec.to_dict()
+    ):
+        result["skipped"] = True
+        module.exit_json(msg="Nothing to change.", **result)
+
+    etag = get_etag(data=old_spec)
+    if not etag:
+        return module.fail_json(
+            "Unable to fetch etag for updating object store data movement target",
+            **result,
+        )
+    kwargs = {"if_match": etag}
+
+    try:
+        resp = data_movement_targets_api.update_data_movement_target_by_id(
+            objectStoreExtId=object_store_ext_id,
+            extId=ext_id,
+            body=update_spec,
+            **kwargs,
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while updating object store data movement target",
+        )
+
+    task_ext_id = resp.data.ext_id
+    result["task_ext_id"] = task_ext_id
+    result["response"] = strip_internal_attributes(resp.data.to_dict())
+    if task_ext_id and module.params.get("wait"):
+        wait_for_completion(module, task_ext_id)
+        resp = get_data_movement_target(
+            module, data_movement_targets_api, object_store_ext_id, ext_id
+        )
+        result["response"] = strip_internal_attributes(resp.to_dict())
+    result["changed"] = True
+
+
+def delete_data_movement_target(module, data_movement_targets_api, result):
+    object_store_ext_id = module.params.get("object_store_ext_id")
+    ext_id = module.params.get("ext_id")
+    result["ext_id"] = ext_id
+
+    if module.check_mode:
+        result["msg"] = "Data movement target with ext_id: {0} will be deleted.".format(
+            ext_id
+        )
+        return
+
+    old_spec = get_data_movement_target(
+        module, data_movement_targets_api, object_store_ext_id, ext_id
+    )
+    etag = get_etag(data=old_spec)
+    if not etag:
+        return module.fail_json(
+            "Unable to fetch etag for deleting object store data movement target",
+            **result,
+        )
+    kwargs = {"if_match": etag}
+
+    try:
+        resp = data_movement_targets_api.delete_data_movement_target_by_id(
+            objectStoreExtId=object_store_ext_id, extId=ext_id, **kwargs
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while deleting object store data movement target",
+        )
+
+    task_ext_id = resp.data.ext_id
+    result["task_ext_id"] = task_ext_id
+    result["response"] = strip_internal_attributes(resp.data.to_dict())
+    if task_ext_id and module.params.get("wait"):
+        resp = wait_for_completion(module, task_ext_id, True)
+        result["response"] = strip_internal_attributes(resp.to_dict())
+    result["changed"] = True
+
+
 def run_module():
     module = BaseModuleV4(
         argument_spec=get_module_spec(),
         supports_check_mode=True,
+        required_if=[
+            ("state", "absent", ("ext_id",)),
+            ("state", "present", ("name", "ext_id"), True),
+        ],
     )
     if SDK_IMP_ERROR:
         module.fail_json(
@@ -396,7 +588,13 @@ def run_module():
         "response": None,
     }
     data_movement_targets_api = get_data_movement_targets_api_instance(module)
-    create_data_movement_target(module, data_movement_targets_api, result)
+    state = module.params.get("state")
+    if state == "absent":
+        delete_data_movement_target(module, data_movement_targets_api, result)
+    elif module.params.get("ext_id"):
+        update_data_movement_target(module, data_movement_targets_api, result)
+    else:
+        create_data_movement_target(module, data_movement_targets_api, result)
     module.exit_json(**result)
 
 

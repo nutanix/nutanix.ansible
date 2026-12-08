@@ -7,6 +7,8 @@
 # 4. List data movement targets with filter
 # 5. List data movement targets with limit
 # 6. List all data movement targets with fetch_all
+# 7. Update the data movement target
+# 8. Delete the data movement target
 
 - name: Object store data movement targets playbook
   hosts: localhost
@@ -76,3 +78,28 @@
         object_store_ext_id: "{{ object_store_ext_id }}"
         fetch_all: true
       register: dmt_fetch_all
+
+    - name: Update the data movement target
+      nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+        state: present
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        ext_id: "{{ dmt_ext_id }}"
+        name: "data-movement-target-1-updated"
+        type: "NTNX_OBJECTS"
+        details:
+          ntnx_objects:
+            object_store_ext_id: "{{ remote_object_store_ext_id }}"
+            object_store_fqdn:
+              value: "{{ remote_object_store_fqdn }}"
+            domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+            object_store_public_network_ips:
+              - ipv4:
+                  value: "{{ remote_public_ip }}"
+      register: dmt_update
+
+    - name: Delete the data movement target
+      nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+        state: absent
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        ext_id: "{{ dmt_ext_id }}"
+      register: dmt_delete
