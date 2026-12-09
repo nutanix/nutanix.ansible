@@ -578,3 +578,5 @@ action_groups:
     - ntnx_volume_group_recovery_points_info_v2
     - ntnx_consistency_groups_v2
     - ntnx_consistency_groups_info_v2
+    - ntnx_flow_controller_config_v2
+    - ntnx_flow_controller_config_info_v2

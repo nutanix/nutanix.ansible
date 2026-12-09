@@ -1,0 +1,56 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Update the Flow Controller configuration with all capabilities and scale inputs
+# 2. Get the Flow Controller configuration
+
+- name: Flow Controller Config playbook. Update and read the Flow Controller configuration.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Update the Flow Controller configuration
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: 1051
+        subnet_count: 963
+        capabilities:
+          vlan_networking:
+            is_enabled: true
+          virtual_networking:
+            is_enabled: true
+            scale:
+              vpc_count: 73
+          network_security_app_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 30
+          security_analytics:
+            is_enabled: false
+            scale:
+              analytics_retention_days: 19
+          containers:
+            is_enabled: true
+            scale:
+              kubernetes_cluster_count: 21
+          network_security_rule_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 71
+      register: updated
+
+    - name: Print the updated Flow Controller configuration
+      ansible.builtin.debug:
+        msg: "{{ updated }}"
+
+    - name: Get the Flow Controller configuration
+      nutanix.ncp.ntnx_flow_controller_config_info_v2:
+      register: info
+
+    - name: Print the Flow Controller configuration details
+      ansible.builtin.debug:
+        msg: "{{ info }}"

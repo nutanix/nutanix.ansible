@@ -1,0 +1,293 @@
+---
+# Test plan for ntnx_flow_controller_config_v2 and ntnx_flow_controller_config_info_v2
+# The Flow Controller configuration is a singleton; it supports Get and Update only
+# (no create / delete). Update (PUT) requires the current config's ETag (If-Match),
+# so the singleton must already be configured on the cluster for the live update
+# and idempotency scenarios to run. The initial Get decides whether the Flow
+# Controller feature is configured; when it is not (server-side precondition,
+# NETWORKING-10056 "Flow Controller Configuration not found"), the live mutation
+# scenarios are skipped while error-handling and argspec negatives are still asserted.
+#
+# Scenarios covered:
+#   1. Get the current Flow Controller configuration (info); decide availability.
+#   2. (feature not configured) assert the module surfaces the not-found error cleanly.
+#   3. Update with check_mode (inline dummy values) -> no change made, response echoes input.
+#   4. Update (live) with new, in-range values -> changed == true, computed resources returned.
+#   5. Idempotency: update again with the same values -> changed == false, "Nothing to change.".
+#   6. Info get-by-singleton -> assert the live values and computed required_resources.
+#   7. Negative: vm_count below the allowed minimum -> module fails (constraint enforcement).
+#   8. Restore the original configuration (best effort).
+#   9. Negative (always): state=absent is not supported (choices=[present]) -> module fails.
+
+- name: Start ntnx_flow_controller_config_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_flow_controller_config_v2 tests
+
+############################################################
+# 1. Get the current configuration (info) and decide availability
+############################################################
+- name: Get the current Flow Controller configuration
+  nutanix.ncp.ntnx_flow_controller_config_info_v2:
+  register: initial
+  ignore_errors: true
+
+- name: Decide whether the Flow Controller feature is configured on this cluster
+  ansible.builtin.set_fact:
+    fcc_available: "{{ (initial.failed | default(true)) == false and (initial.response.vm_count is defined) }}"
+
+- name: Report Flow Controller availability
+  ansible.builtin.debug:
+    msg: >-
+      Flow Controller configured on cluster: {{ fcc_available }}.
+      {{ 'Running full lifecycle tests.' if fcc_available else 'Live update/idempotency scenarios will be skipped (server-side precondition).' }}
+
+############################################################
+# 2. Feature not configured -> assert clean error handling
+############################################################
+- name: Assert the info module surfaces the not-found error cleanly
+  ansible.builtin.assert:
+    that:
+      - initial.failed == true
+      - initial.changed == false
+      - initial.msg is search("Flow Controller config")
+    fail_msg: Info module did not surface the Flow Controller not-found error as expected
+    success_msg: Info module surfaced the Flow Controller not-found error as expected
+  when: not fcc_available
+
+- name: Run the Flow Controller lifecycle scenarios
+  when: fcc_available
+  block:
+    - name: Current Flow Controller configuration status
+      ansible.builtin.assert:
+        that:
+          - initial.response is defined
+          - initial.changed == false
+          - initial.failed == false
+          - initial.response.vm_count is defined
+          - initial.response.subnet_count is defined
+          - initial.response.capabilities is defined
+          - initial.response.required_resources is defined
+          - initial.response.required_resources | length == 2
+        fail_msg: Unable to fetch the current Flow Controller configuration
+        success_msg: Fetched the current Flow Controller configuration successfully
+
+    - name: Set new configuration values distinct from the current ones
+      ansible.builtin.set_fact:
+        new_vm_count: "{{ 1500 if (initial.response.vm_count | int) != 1500 else 1600 }}"
+        new_subnet_count: "{{ 900 if (initial.response.subnet_count | int) != 900 else 1000 }}"
+
+    ############################################################
+    # 3. Update with check mode enabled (inline dummy values)
+    ############################################################
+    - name: Update Flow Controller configuration with check mode enabled
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: 2000
+        subnet_count: 1200
+        capabilities:
+          vlan_networking:
+            is_enabled: true
+          virtual_networking:
+            is_enabled: true
+            scale:
+              vpc_count: 50
+          network_security_app_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 40
+          security_analytics:
+            is_enabled: false
+            scale:
+              analytics_retention_days: 10
+          containers:
+            is_enabled: true
+            scale:
+              kubernetes_cluster_count: 5
+          network_security_rule_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 30
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Update Flow Controller configuration with check mode enabled status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response.vm_count == 2000
+          - result.response.subnet_count == 1200
+          - result.response.capabilities.containers.scale.kubernetes_cluster_count == 5
+        fail_msg: Update Flow Controller configuration with check mode enabled failed
+        success_msg: Update Flow Controller configuration with check mode enabled passed
+
+    ############################################################
+    # 4. Update (live) with new, in-range values
+    ############################################################
+    - name: Update Flow Controller configuration
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: "{{ new_vm_count }}"
+        subnet_count: "{{ new_subnet_count }}"
+        capabilities:
+          vlan_networking:
+            is_enabled: true
+          virtual_networking:
+            is_enabled: true
+            scale:
+              vpc_count: 73
+          network_security_app_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 30
+          security_analytics:
+            is_enabled: false
+            scale:
+              analytics_retention_days: 19
+          containers:
+            is_enabled: true
+            scale:
+              kubernetes_cluster_count: 21
+          network_security_rule_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 71
+      register: result
+      ignore_errors: true
+
+    - name: Update Flow Controller configuration status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == true
+          - result.failed == false
+          - result.response.vm_count == (new_vm_count | int)
+          - result.response.subnet_count == (new_subnet_count | int)
+          - result.response.capabilities.virtual_networking.scale.vpc_count == 73
+          - result.response.capabilities.containers.scale.kubernetes_cluster_count == 21
+          - result.response.required_resources is defined
+          - result.response.required_resources | length == 2
+        fail_msg: Update Flow Controller configuration failed
+        success_msg: Update Flow Controller configuration passed
+
+    ############################################################
+    # 5. Idempotency: update again with the same values
+    ############################################################
+    - name: Update Flow Controller configuration with same values (idempotency)
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: "{{ new_vm_count }}"
+        subnet_count: "{{ new_subnet_count }}"
+        capabilities:
+          vlan_networking:
+            is_enabled: true
+          virtual_networking:
+            is_enabled: true
+            scale:
+              vpc_count: 73
+          network_security_app_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 30
+          security_analytics:
+            is_enabled: false
+            scale:
+              analytics_retention_days: 19
+          containers:
+            is_enabled: true
+            scale:
+              kubernetes_cluster_count: 21
+          network_security_rule_centric:
+            is_enabled: true
+            scale:
+              security_policy_count: 71
+      register: result
+      ignore_errors: true
+
+    - name: Idempotency check status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.skipped == true
+          - result.msg == "Nothing to change."
+        fail_msg: Idempotency check failed
+        success_msg: Idempotency check passed
+
+    ############################################################
+    # 6. Info get-by-singleton with the live values
+    ############################################################
+    - name: Get the updated Flow Controller configuration
+      nutanix.ncp.ntnx_flow_controller_config_info_v2:
+      register: info
+      ignore_errors: true
+
+    - name: Get the updated Flow Controller configuration status
+      ansible.builtin.assert:
+        that:
+          - info.response is defined
+          - info.changed == false
+          - info.failed == false
+          - info.response.vm_count == (new_vm_count | int)
+          - info.response.subnet_count == (new_subnet_count | int)
+          - info.response.capabilities.network_security_rule_centric.scale.security_policy_count == 71
+          - info.response.required_resources | length == 2
+        fail_msg: Get the updated Flow Controller configuration failed
+        success_msg: Get the updated Flow Controller configuration passed
+
+    ############################################################
+    # 7. Negative: vm_count below the allowed minimum
+    ############################################################
+    - name: Update Flow Controller configuration with vm_count below minimum
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: 10
+        subnet_count: 900
+      register: result
+      ignore_errors: true
+
+    - name: Check vm_count below minimum status
+      ansible.builtin.assert:
+        that:
+          - result.failed == true
+          - result.changed == false
+        fail_msg: vm_count below minimum did not fail as expected
+        success_msg: vm_count below minimum failed as expected
+
+    ############################################################
+    # 8. Restore the original configuration (best effort)
+    ############################################################
+    - name: Restore the original Flow Controller configuration
+      nutanix.ncp.ntnx_flow_controller_config_v2:
+        vm_count: "{{ initial.response.vm_count }}"
+        subnet_count: "{{ initial.response.subnet_count }}"
+        capabilities: "{{ initial.response.capabilities }}"
+      register: restored
+      ignore_errors: true
+
+    - name: Restore the original Flow Controller configuration status
+      ansible.builtin.assert:
+        that:
+          - restored.failed == false
+        fail_msg: Restore the original Flow Controller configuration failed
+        success_msg: Restore the original Flow Controller configuration passed
+
+############################################################
+# 9. Negative (always): state=absent is not supported
+############################################################
+- name: Set unsupported state value for negative test
+  ansible.builtin.set_fact:
+    unsupported_state: absent
+
+- name: Update Flow Controller configuration with unsupported state absent
+  nutanix.ncp.ntnx_flow_controller_config_v2:
+    state: "{{ unsupported_state }}"
+    vm_count: 1500
+  register: result
+  ignore_errors: true
+
+- name: Unsupported state absent status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Unsupported state absent did not fail as expected
+    success_msg: Unsupported state absent failed as expected
