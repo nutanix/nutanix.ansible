@@ -49,114 +49,6 @@ options:
             - External ID of the project that owns this entity.
         type: str
         required: false
-    capabilities:
-        description:
-            - Capabilities and scale parameters configured for the Flow Controller.
-        type: dict
-        required: false
-        suboptions:
-            vlan_networking:
-                description:
-                    - VLAN networking capability for the Flow Controller.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the VLAN networking capability is enabled for the Flow Controller.
-                            - Defaults to true.
-                        type: bool
-            virtual_networking:
-                description:
-                    - Virtual networking capability for the Flow Controller.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the virtual networking capability is enabled for the Flow Controller.
-                        type: bool
-                    scale:
-                        description:
-                            - Scale parameters for the virtual networking capability.
-                        type: dict
-                        suboptions:
-                            vpc_count:
-                                description:
-                                    - Number of VPCs supported by the Flow Controller.
-                                type: int
-            network_security_app_centric:
-                description:
-                    - App-centric network security capability for the Flow Controller.
-                    - App-centric mode uses the traditional secured entity-based approach for Flow Network Security policies.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the app-centric network security capability is enabled for the Flow Controller.
-                        type: bool
-                    scale:
-                        description:
-                            - Scale parameters for the app-centric network security capability.
-                        type: dict
-                        suboptions:
-                            security_policy_count:
-                                description:
-                                    - Number of app-centric security policies supported by the Flow Controller.
-                                type: int
-            security_analytics:
-                description:
-                    - Security analytics capability for the Flow Controller.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the security analytics capability is enabled for the Flow Controller.
-                        type: bool
-                    scale:
-                        description:
-                            - Scale parameters for the security analytics capability.
-                        type: dict
-                        suboptions:
-                            analytics_retention_days:
-                                description:
-                                    - Retention period for security analytics data in days.
-                                type: int
-            containers:
-                description:
-                    - Containers capability for the Flow Controller.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the containers capability is enabled for the Flow Controller.
-                        type: bool
-                    scale:
-                        description:
-                            - Scale parameters for the containers capability.
-                        type: dict
-                        suboptions:
-                            kubernetes_cluster_count:
-                                description:
-                                    - Number of Kubernetes clusters supported by the Flow Controller.
-                                type: int
-            network_security_rule_centric:
-                description:
-                    - Rule-centric network security capability for the Flow Controller.
-                    - Rule-centric mode uses standard 5-tuple network definitions (source, destination, protocol, ports) for more explicit control.
-                type: dict
-                suboptions:
-                    is_enabled:
-                        description:
-                            - Indicates whether the rule-centric network security capability is enabled for the Flow Controller.
-                        type: bool
-                    scale:
-                        description:
-                            - Scale parameters for the rule-centric network security capability.
-                        type: dict
-                        suboptions:
-                            security_policy_count:
-                                description:
-                                    - Number of rule-centric security policies supported by the Flow Controller.
-                                type: int
     metadata:
         description:
             - Metadata associated with this resource.
@@ -203,29 +95,13 @@ EXAMPLES = r"""
     validate_certs: false
     vm_count: 1051
     subnet_count: 963
-    capabilities:
-      vlan_networking:
-        is_enabled: true
-      virtual_networking:
-        is_enabled: true
-        scale:
-          vpc_count: 73
-      network_security_app_centric:
-        is_enabled: true
-        scale:
-          security_policy_count: 30
-      security_analytics:
-        is_enabled: false
-        scale:
-          analytics_retention_days: 19
-      containers:
-        is_enabled: true
-        scale:
-          kubernetes_cluster_count: 21
-      network_security_rule_centric:
-        is_enabled: true
-        scale:
-          security_policy_count: 71
+    project_ext_id: "baef0407-5064-5578-8732-87078b449aac"
+    metadata:
+      owner_reference_id: "aaef0407-5064-5578-8732-87078b449aac"
+      owner_user_name: "test-user"
+      project_reference_id: "baef0407-5064-5578-8732-87078b449aac"
+      project_name: "test-project"
+      category_ids: ["69cad2a0-9dd0-5a4a-a6b3-3bc79d6a95eb"]
   register: result
 """
 
@@ -239,49 +115,6 @@ response:
     returned: always
     sample:
         {
-            "capabilities": {
-                "containers": {
-                    "is_enabled": true,
-                    "scale": {
-                        "kubernetes_cluster_count": 21
-                    }
-                },
-                "network_security_app_centric": {
-                    "is_enabled": true,
-                    "scale": {
-                        "address_group_count": 18,
-                        "entity_group_count": 17,
-                        "security_policy_count": 30,
-                        "service_group_count": 97
-                    }
-                },
-                "network_security_rule_centric": {
-                    "is_enabled": true,
-                    "scale": {
-                        "address_group_count": 21,
-                        "entity_group_count": 98,
-                        "security_policy_count": 71,
-                        "service_group_count": 73
-                    }
-                },
-                "security_analytics": {
-                    "is_enabled": false,
-                    "scale": {
-                        "analytics_retention_days": 19
-                    }
-                },
-                "virtual_networking": {
-                    "is_enabled": true,
-                    "scale": {
-                        "gateway_node_count": 17,
-                        "load_balancer_count": 93,
-                        "vpc_count": 73
-                    }
-                },
-                "vlan_networking": {
-                    "is_enabled": true
-                }
-            },
             "ext_id": "b2d3c4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
             "required_resources": [
                 {
@@ -368,107 +201,6 @@ READ_ONLY_ATTRIBUTES = ("required_resources",)
 
 
 def get_module_spec():
-    virtual_networking_scale_spec = dict(
-        vpc_count=dict(type="int"),
-    )
-
-    network_security_app_centric_scale_spec = dict(
-        security_policy_count=dict(type="int"),
-    )
-
-    security_analytics_scale_spec = dict(
-        analytics_retention_days=dict(type="int"),
-    )
-
-    containers_scale_spec = dict(
-        kubernetes_cluster_count=dict(type="int"),
-    )
-
-    network_security_rule_centric_scale_spec = dict(
-        security_policy_count=dict(type="int"),
-    )
-
-    vlan_networking_spec = dict(
-        is_enabled=dict(type="bool"),
-    )
-
-    virtual_networking_spec = dict(
-        is_enabled=dict(type="bool"),
-        scale=dict(
-            type="dict",
-            options=virtual_networking_scale_spec,
-            obj=networking_sdk.VirtualNetworkingScale,
-        ),
-    )
-
-    network_security_app_centric_spec = dict(
-        is_enabled=dict(type="bool"),
-        scale=dict(
-            type="dict",
-            options=network_security_app_centric_scale_spec,
-            obj=networking_sdk.NetworkSecurityAppCentricScale,
-        ),
-    )
-
-    security_analytics_spec = dict(
-        is_enabled=dict(type="bool"),
-        scale=dict(
-            type="dict",
-            options=security_analytics_scale_spec,
-            obj=networking_sdk.SecurityAnalyticsScale,
-        ),
-    )
-
-    containers_spec = dict(
-        is_enabled=dict(type="bool"),
-        scale=dict(
-            type="dict",
-            options=containers_scale_spec,
-            obj=networking_sdk.ContainersScale,
-        ),
-    )
-
-    network_security_rule_centric_spec = dict(
-        is_enabled=dict(type="bool"),
-        scale=dict(
-            type="dict",
-            options=network_security_rule_centric_scale_spec,
-            obj=networking_sdk.NetworkSecurityRuleCentricScale,
-        ),
-    )
-
-    capabilities_spec = dict(
-        vlan_networking=dict(
-            type="dict",
-            options=vlan_networking_spec,
-            obj=networking_sdk.VlanNetworkingCapability,
-        ),
-        virtual_networking=dict(
-            type="dict",
-            options=virtual_networking_spec,
-            obj=networking_sdk.VirtualNetworkingCapability,
-        ),
-        network_security_app_centric=dict(
-            type="dict",
-            options=network_security_app_centric_spec,
-            obj=networking_sdk.NetworkSecurityAppCentricCapability,
-        ),
-        security_analytics=dict(
-            type="dict",
-            options=security_analytics_spec,
-            obj=networking_sdk.SecurityAnalyticsCapability,
-        ),
-        containers=dict(
-            type="dict",
-            options=containers_spec,
-            obj=networking_sdk.ContainersCapability,
-        ),
-        network_security_rule_centric=dict(
-            type="dict",
-            options=network_security_rule_centric_spec,
-            obj=networking_sdk.NetworkSecurityRuleCentricCapability,
-        ),
-    )
 
     metadata_spec = dict(
         owner_reference_id=dict(type="str"),
@@ -483,11 +215,6 @@ def get_module_spec():
         vm_count=dict(type="int"),
         subnet_count=dict(type="int"),
         project_ext_id=dict(type="str"),
-        capabilities=dict(
-            type="dict",
-            options=capabilities_spec,
-            obj=networking_sdk.FlowControllerCapabilities,
-        ),
         metadata=dict(
             type="dict",
             options=metadata_spec,

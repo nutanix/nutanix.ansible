@@ -241,7 +241,6 @@ action_groups:
     - ntnx_lcm_export_inventory_v2
     - ntnx_lcm_prechecks_v2
     - ntnx_lcm_upgrades_v2
-    - ntnx_lcm_installs_v2
     - ntnx_lcm_entities_info_v2
     - ntnx_lcm_status_info_v2
     - ntnx_installer_images_v2

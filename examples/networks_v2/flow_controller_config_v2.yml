@@ -1,7 +1,7 @@
 ---
 # Summary:
 # This playbook will do:
-# 1. Update the Flow Controller configuration with all capabilities and scale inputs
+# 1. Update the Flow Controller configuration
 # 2. Get the Flow Controller configuration
 
 - name: Flow Controller Config playbook. Update and read the Flow Controller configuration.
@@ -14,33 +14,27 @@
       nutanix_password: <pass>
       validate_certs: false
   tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        project_ext_id: "baef0407-5064-5578-8732-87078b449aac"
+        owner_reference_id: "aaef0407-5064-5578-8732-87078b449aac"
+        owner_user_name: "test-user"
+        project_reference_id: "baef0407-5064-5578-8732-87078b449aac"
+        project_name: "test-project"
+        category_ext_id: "69cad2a0-9dd0-5a4a-a6b3-3bc79d6a95eb"
+
     - name: Update the Flow Controller configuration
       nutanix.ncp.ntnx_flow_controller_config_v2:
         vm_count: 1051
         subnet_count: 963
-        capabilities:
-          vlan_networking:
-            is_enabled: true
-          virtual_networking:
-            is_enabled: true
-            scale:
-              vpc_count: 73
-          network_security_app_centric:
-            is_enabled: true
-            scale:
-              security_policy_count: 30
-          security_analytics:
-            is_enabled: false
-            scale:
-              analytics_retention_days: 19
-          containers:
-            is_enabled: true
-            scale:
-              kubernetes_cluster_count: 21
-          network_security_rule_centric:
-            is_enabled: true
-            scale:
-              security_policy_count: 71
+        project_ext_id: "{{ project_ext_id }}"
+        metadata:
+          owner_reference_id: "{{ owner_reference_id }}"
+          owner_user_name: "{{ owner_user_name }}"
+          project_reference_id: "{{ project_reference_id }}"
+          project_name: "{{ project_name }}"
+          category_ids:
+            - "{{ category_ext_id }}"
       register: updated
 
     - name: Print the updated Flow Controller configuration

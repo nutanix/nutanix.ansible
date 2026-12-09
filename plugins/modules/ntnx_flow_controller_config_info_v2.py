@@ -24,10 +24,14 @@ notes:
       B(View Flow Controller Config) -
       Required Roles: Flow Admin, Prism Admin, Super Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=networking)"
-options: {}
+options:
+    read_timeout:
+        description: Read timeout in milliseconds for API calls.
+        type: int
+        required: false
+        default: 30000
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
-    - nutanix.ncp.ntnx_info_v2
     - nutanix.ncp.ntnx_logger
     - nutanix.ncp.ntnx_proxy_v2
 author:
@@ -53,50 +57,6 @@ response:
     type: dict
     returned: always
     sample:
-        {
-            "capabilities": {
-                "containers": {
-                    "is_enabled": true,
-                    "scale": {
-                        "kubernetes_cluster_count": 21
-                    }
-                },
-                "network_security_app_centric": {
-                    "is_enabled": true,
-                    "scale": {
-                        "address_group_count": 18,
-                        "entity_group_count": 17,
-                        "security_policy_count": 30,
-                        "service_group_count": 97
-                    }
-                },
-                "network_security_rule_centric": {
-                    "is_enabled": true,
-                    "scale": {
-                        "address_group_count": 21,
-                        "entity_group_count": 98,
-                        "security_policy_count": 71,
-                        "service_group_count": 73
-                    }
-                },
-                "security_analytics": {
-                    "is_enabled": false,
-                    "scale": {
-                        "analytics_retention_days": 19
-                    }
-                },
-                "virtual_networking": {
-                    "is_enabled": true,
-                    "scale": {
-                        "gateway_node_count": 17,
-                        "load_balancer_count": 93,
-                        "vpc_count": 73
-                    }
-                },
-                "vlan_networking": {
-                    "is_enabled": true
-                }
-            },
             "ext_id": "b2d3c4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
             "required_resources": [
                 {
@@ -125,11 +85,6 @@ failed:
     type: bool
     returned: always
     sample: false
-msg:
-    description: This indicates the message if any message occurred
-    returned: When there is an error
-    type: str
-    sample: "Api Exception raised while fetching Flow Controller config info"
 """
 
 import warnings  # noqa: E402
