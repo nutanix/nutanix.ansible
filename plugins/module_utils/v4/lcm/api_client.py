@@ -358,3 +358,19 @@ def get_foundation_central_logs_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_lifecycle_py_client.FoundationCentralLogsApi(api_client=api_client)
+
+
+def get_install_api_instance(module):
+    """
+    This method will return LCM installs API instance.
+
+    The installs API performs an install operation on one or more LCM entities
+    on the target cluster identified by the X-Cluster-Id header. It is served
+    by Prism Central.
+    Args:
+        module (object): Ansible module object
+    return:
+        api_instance (object): v4 LCM InstallsApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_lifecycle_py_client.InstallsApi(api_client=api_client)

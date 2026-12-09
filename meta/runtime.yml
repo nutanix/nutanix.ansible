@@ -241,6 +241,7 @@ action_groups:
     - ntnx_lcm_export_inventory_v2
     - ntnx_lcm_prechecks_v2
     - ntnx_lcm_upgrades_v2
+    - ntnx_lcm_installs_v2
     - ntnx_lcm_entities_info_v2
     - ntnx_lcm_status_info_v2
     - ntnx_installer_images_v2
@@ -577,3 +578,5 @@ action_groups:
     - ntnx_generate_image_download_url_v2
     - ntnx_volume_group_recovery_points_info_v2
     - ntnx_create_foundation_central_log_v2
+    - ntnx_consistency_groups_v2
+    - ntnx_consistency_groups_info_v2
