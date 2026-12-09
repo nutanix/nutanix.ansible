@@ -24,10 +24,12 @@ notes:
       The required roles depend on the operation being performed.
     - >-
       B(Create Consistency Group) -
-      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
+      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin,
+      Project Manager, Self-Service Admin (Deprecated), Super Admin
     - >-
       B(Update Consistency Group) -
-      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
+      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin,
+      Project Manager, Self-Service Admin (Deprecated), Super Admin
     - >-
       B(Delete Consistency Group) -
       Required Roles: Disaster Recovery Admin, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
