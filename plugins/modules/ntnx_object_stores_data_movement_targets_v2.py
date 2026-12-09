@@ -15,7 +15,6 @@ description:
     - Create a new data movement target resource under the given Object store.
     - Update an existing data movement target under the given Object store.
     - Delete a data movement target under the given Object store.
-    - Currently only remote Nutanix Objects data movement targets are supported.
     - This module uses PC v4 APIs based SDKs.
 notes:
     - >-
@@ -63,25 +62,15 @@ options:
             - The name can contain only letters, numbers, and hyphens but must begin
               with a letter and end with a letter or a number.
             - For example - C(data-movement-target-1).
-            - Required for create and update operations.
+            - Required for create operation.
         type: str
         required: false
-    type:
-        description:
-            - The type of the data movement target in the Object store.
-            - C(NTNX_OBJECTS) indicates the data movement target belongs to remote
-              Nutanix Objects.
-            - Required for create and update operations.
-        type: str
-        required: false
-        choices:
-            - NTNX_OBJECTS
     details:
         description:
             - The details specific to the type of the data movement target in the
               Object store.
-            - Exactly one of the oneOf variants must be supplied.
-            - Required for create and update operations.
+            - Exactly one of C(ntnx_objects) or C(s3) must be supplied.
+            - Required for create operation.
         type: dict
         required: false
         suboptions:
@@ -90,24 +79,30 @@ options:
                     - Nutanix Objects Data Movement Target Definition.
                     - Remote Nutanix Objects data movement target details.
                 type: dict
-                required: true
+                required: false
                 suboptions:
                     object_store_ext_id:
                         description:
-                            - The extId of the remote Object store associated with the
-                              Nutanix Objects data movement target.
+                            - The External ID of the remote Object store associated with
+                              the Nutanix Objects data movement target.
                         type: str
                         required: true
                     object_store_fqdn:
                         description:
-                            - The FQDN of the remote Object store associated with the
-                              Nutanix Objects data movement target.
+                            - The fully qualified domain name (FQDN) of the Nutanix
+                              Objects associated with the data movement target.
+                            - The FQDNs must consist of at least 2 parts separated by a
+                              C(.).
+                            - Each part can contain upper and lower case letters, digits,
+                              hyphens or underscores but must begin and end with a letter.
+                            - Each part can be up to 63 characters long.
+                            - For example - C(objects-0.pc_nutanix.com).
                         type: dict
                         required: true
                         suboptions:
                             value:
                                 description:
-                                    - The fully qualified domain name.
+                                    - The fully qualified domain name of the host.
                                 type: str
                                 required: true
                     domain_manager_ext_id:
@@ -130,13 +125,14 @@ options:
                         suboptions:
                             ipv4:
                                 description:
-                                    - An IPv4 address.
+                                    - An unique address that identifies a device on the
+                                      internet or a local network in IPv4 format.
                                 type: dict
                                 required: false
                                 suboptions:
                                     value:
                                         description:
-                                            - The IPv4 address value.
+                                            - The IPv4 address of the host.
                                         type: str
                                         required: true
                                     prefix_length:
@@ -147,13 +143,14 @@ options:
                                         required: false
                             ipv6:
                                 description:
-                                    - An IPv6 address.
+                                    - An unique address that identifies a device on the
+                                      internet or a local network in IPv6 format.
                                 type: dict
                                 required: false
                                 suboptions:
                                     value:
                                         description:
-                                            - The IPv6 address value.
+                                            - The IPv6 address of the host.
                                         type: str
                                         required: true
                                     prefix_length:
@@ -161,6 +158,163 @@ options:
                                             - The prefix length of the network to which
                                               this host IPv6 address belongs.
                                         type: int
+                                        required: false
+            s3:
+                description:
+                    - S3 Data Movement Target Definition.
+                    - S3-compatible data movement target details.
+                type: dict
+                required: false
+                suboptions:
+                    connection_config:
+                        description:
+                            - Connection settings for HTTPS or custom S3 endpoint
+                              (host, port, TLS).
+                        type: dict
+                        required: true
+                        suboptions:
+                            ip_address_or_hostname:
+                                description:
+                                    - Hostname or IP address of the endpoint.
+                                    - An unique address that identifies a device on the
+                                      internet or a local network in IPv4/IPv6 format or a
+                                      Fully Qualified Domain Name.
+                                type: dict
+                                required: true
+                                suboptions:
+                                    ipv4:
+                                        description:
+                                            - An unique address that identifies a device on
+                                              the internet or a local network in IPv4
+                                              format.
+                                        type: dict
+                                        required: false
+                                        suboptions:
+                                            value:
+                                                description:
+                                                    - The IPv4 address of the host.
+                                                type: str
+                                                required: true
+                                            prefix_length:
+                                                description:
+                                                    - The prefix length of the network to
+                                                      which this host IPv4 address belongs.
+                                                type: int
+                                                required: false
+                                    ipv6:
+                                        description:
+                                            - An unique address that identifies a device on
+                                              the internet or a local network in IPv6
+                                              format.
+                                        type: dict
+                                        required: false
+                                        suboptions:
+                                            value:
+                                                description:
+                                                    - The IPv6 address of the host.
+                                                type: str
+                                                required: true
+                                            prefix_length:
+                                                description:
+                                                    - The prefix length of the network to
+                                                      which this host IPv6 address belongs.
+                                                type: int
+                                                required: false
+                                    fqdn:
+                                        description:
+                                            - A fully qualified domain name that specifies
+                                              its exact location in the tree hierarchy of
+                                              the Domain Name System.
+                                        type: dict
+                                        required: false
+                                        suboptions:
+                                            value:
+                                                description:
+                                                    - The fully qualified domain name of
+                                                      the host.
+                                                type: str
+                                                required: true
+                            port:
+                                description:
+                                    - TCP port (default 443).
+                                type: int
+                                required: false
+                            should_skip_certificate_validation:
+                                description:
+                                    - When true, skip TLS certificate validation.
+                                type: bool
+                                required: false
+                            certificate:
+                                description:
+                                    - PEM-encoded certificate for custom TLS.
+                                type: str
+                                required: false
+                            basic_auth:
+                                description:
+                                    - An authentication scheme that requires the client to
+                                      present a username and password.
+                                    - The server will service the request only if it can
+                                      validate the user-ID and password for the protection
+                                      space of the Request-URI.
+                                type: dict
+                                required: false
+                                suboptions:
+                                    username:
+                                        description:
+                                            - Username required for the basic auth scheme.
+                                            - As per RFC 2617 usernames might be case
+                                              sensitive.
+                                        type: str
+                                        required: true
+                                    password:
+                                        description:
+                                            - Password required for the basic auth scheme.
+                                        type: str
+                                        required: true
+                    credentials:
+                        description:
+                            - S3 authentication configuration.
+                            - Contains a mandatory C(auth_config) field that is one of
+                              AccessKeyCredentials or S3ManagedIdentityAuth.
+                        type: dict
+                        required: true
+                        suboptions:
+                            auth_config:
+                                description:
+                                    - Authentication configuration for S3.
+                                    - Must be one of C(access_key_credentials) (access key
+                                      ID and secret) or C(s3_managed_identity_auth)
+                                      (cloud-managed identity).
+                                type: dict
+                                required: true
+                                suboptions:
+                                    access_key_credentials:
+                                        description:
+                                            - Access key ID and secret for object store
+                                              authentication.
+                                        type: dict
+                                        required: false
+                                        suboptions:
+                                            access_key_id:
+                                                description:
+                                                    - Access key ID.
+                                                type: str
+                                                required: true
+                                            secret_access_key:
+                                                description:
+                                                    - Secret access key.
+                                                type: str
+                                                required: true
+                                    s3_managed_identity_auth:
+                                        description:
+                                            - Use cloud-managed identity (e.g., AWS IAM
+                                              roles) for S3 authentication.
+                                            - No additional credentials required when the
+                                              application runs in a supported cloud
+                                              environment.
+                                            - This branch has no fields; supply it as an
+                                              empty mapping.
+                                        type: dict
                                         required: false
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
@@ -173,7 +327,7 @@ author:
 """
 
 EXAMPLES = r"""
-- name: Create a data movement target for an object store
+- name: Create a Nutanix Objects data movement target
   nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -182,7 +336,6 @@ EXAMPLES = r"""
     state: present
     object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
     name: "data-movement-target-1"
-    type: "NTNX_OBJECTS"
     details:
       ntnx_objects:
         object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
@@ -196,6 +349,29 @@ EXAMPLES = r"""
               value: "10.10.10.11"
   register: result
 
+- name: Create an S3 data movement target
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    name: "s3-data-movement-target-1"
+    details:
+      s3:
+        connection_config:
+          ip_address_or_hostname:
+            fqdn:
+              value: "s3-compatible-endpoint.com"
+          should_skip_certificate_validation: false
+        credentials:
+          auth_config:
+            access_key_credentials:
+              access_key_id: "access-key-id-1"
+              secret_access_key: "secret-access-key-1"
+  register: result
+
 - name: Update a data movement target for an object store
   nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
     nutanix_host: "{{ ip }}"
@@ -206,7 +382,6 @@ EXAMPLES = r"""
     object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
     ext_id: "8e36bec3-b4a4-427a-b54f-600604fd1e4c"
     name: "data-movement-target-1-updated"
-    type: "NTNX_OBJECTS"
     details:
       ntnx_objects:
         object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
@@ -373,6 +548,74 @@ def get_module_spec():
             obj=objects_sdk.IPv6Address,
         ),
     )
+    ip_address_or_hostname_spec = dict(
+        ipv4=dict(
+            type="dict",
+            options=ipv4_spec,
+            obj=objects_sdk.IPv4Address,
+        ),
+        ipv6=dict(
+            type="dict",
+            options=ipv6_spec,
+            obj=objects_sdk.IPv6Address,
+        ),
+        fqdn=dict(
+            type="dict",
+            options=fqdn_spec,
+            obj=objects_sdk.FQDN,
+        ),
+    )
+    basic_auth_spec = dict(
+        username=dict(type="str", required=True),
+        password=dict(type="str", required=True, no_log=True),
+    )
+    connection_config_spec = dict(
+        ip_address_or_hostname=dict(
+            type="dict",
+            required=True,
+            options=ip_address_or_hostname_spec,
+            obj=objects_sdk.IPAddressOrFQDN,
+        ),
+        port=dict(type="int"),
+        should_skip_certificate_validation=dict(type="bool"),
+        certificate=dict(type="str"),
+        basic_auth=dict(
+            type="dict",
+            options=basic_auth_spec,
+            obj=objects_sdk.BasicAuth,
+        ),
+    )
+    access_key_credentials_spec = dict(
+        access_key_id=dict(type="str", required=True),
+        secret_access_key=dict(type="str", required=True, no_log=True),
+    )
+    auth_config_spec = dict(
+        access_key_credentials=dict(
+            type="dict",
+            options=access_key_credentials_spec,
+        ),
+        s3_managed_identity_auth=dict(
+            type="dict",
+            options=dict(),
+        ),
+    )
+    credentials_spec = dict(
+        auth_config=dict(
+            type="dict",
+            required=True,
+            options=auth_config_spec,
+            obj={
+                "access_key_credentials": objects_sdk.AccessKeyCredentials,
+                "s3_managed_identity_auth": objects_sdk.S3ManagedIdentityAuth,
+            },
+            mutually_exclusive=[
+                ("access_key_credentials", "s3_managed_identity_auth"),
+            ],
+            required_one_of=[
+                ("access_key_credentials", "s3_managed_identity_auth"),
+            ],
+        ),
+    )
     ntnx_objects_spec = dict(
         object_store_ext_id=dict(type="str", required=True),
         object_store_fqdn=dict(
@@ -390,11 +633,28 @@ def get_module_spec():
             obj=objects_sdk.IPAddress,
         ),
     )
+    s3_spec = dict(
+        connection_config=dict(
+            type="dict",
+            required=True,
+            options=connection_config_spec,
+            obj=objects_sdk.ConnectionConfig,
+        ),
+        credentials=dict(
+            type="dict",
+            required=True,
+            options=credentials_spec,
+            obj=objects_sdk.S3Credentials,
+        ),
+    )
     details_spec = dict(
         ntnx_objects=dict(
             type="dict",
             options=ntnx_objects_spec,
-            required=True,
+        ),
+        s3=dict(
+            type="dict",
+            options=s3_spec,
         ),
     )
     module_args = dict(
@@ -402,20 +662,22 @@ def get_module_spec():
         ext_id=dict(type="str"),
         object_store_ext_id=dict(type="str", required=True),
         name=dict(type="str"),
-        type=dict(type="str", choices=["NTNX_OBJECTS"]),
         details=dict(
             type="dict",
             options=details_spec,
             obj={
                 "ntnx_objects": objects_sdk.NTNXObjectsDataMovementTarget,
+                "s3": objects_sdk.S3DataMovementTarget,
             },
+            mutually_exclusive=[("ntnx_objects", "s3")],
+            required_one_of=[("ntnx_objects", "s3")],
         ),
     )
     return module_args
 
 
 def create_data_movement_target(module, data_movement_targets_api, result):
-    validate_required_params(module, ["object_store_ext_id", "name", "type", "details"])
+    validate_required_params(module, ["object_store_ext_id", "name", "details"])
     object_store_ext_id = module.params.get("object_store_ext_id")
 
     sg = SpecGenerator(module)
@@ -461,7 +723,6 @@ def update_data_movement_target(module, data_movement_targets_api, result):
     object_store_ext_id = module.params.get("object_store_ext_id")
     ext_id = module.params.get("ext_id")
     result["ext_id"] = ext_id
-    validate_required_params(module, ["name", "type", "details"])
 
     old_spec = get_data_movement_target(
         module, data_movement_targets_api, object_store_ext_id, ext_id

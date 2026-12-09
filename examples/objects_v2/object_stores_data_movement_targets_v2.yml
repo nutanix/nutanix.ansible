@@ -85,7 +85,6 @@
         object_store_ext_id: "{{ object_store_ext_id }}"
         ext_id: "{{ dmt_ext_id }}"
         name: "data-movement-target-1-updated"
-        type: "NTNX_OBJECTS"
         details:
           ntnx_objects:
             object_store_ext_id: "{{ remote_object_store_ext_id }}"
