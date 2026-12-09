@@ -272,19 +272,6 @@ EXAMPLES = r"""
   register: result
   ignore_errors: true
 
-- name: List pre-configured network settings with filter
-  nutanix.ncp.ntnx_hardware_providers_info_v2:
-    nutanix_host: "{{ foundation_host }}"
-    nutanix_username: "{{ username }}"
-    nutanix_password: "{{ password }}"
-    validate_certs: false
-    resource_type: pre_configured_network_settings
-    hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
-    connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
-    filter: "name eq 'default'"
-  register: result
-  ignore_errors: true
-
 - name: Get a pre-configured network settings by ext_id
   nutanix.ncp.ntnx_hardware_providers_info_v2:
     nutanix_host: "{{ foundation_host }}"
