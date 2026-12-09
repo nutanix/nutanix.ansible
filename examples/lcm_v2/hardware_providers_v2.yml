@@ -1,14 +1,29 @@
 ---
 # Summary:
-# Hardware providers and connections in Foundation Central.
-#
-# 1. List / get hardware providers (incl. fetch_all, limit, filter)
-# 2. Create a connection
-# 3. List / get connections
-# 4. Update a connection
-# 5. Refresh a connection
-# 6. List / get discovered nodes and resource pools
-# 7. Delete a connection
+# This playbook will do:
+# 1. List all hardware providers
+# 2. List all hardware providers using fetch_all
+# 3. List hardware providers with limit
+# 4. List hardware providers with filter
+# 5. Get a hardware provider by ext_id
+# 6. Create a connection to a hardware provider
+# 7. List connections for a hardware provider
+# 8. Get a connection by ext_id
+# 9. Update a connection
+# 10. Refresh a connection to discover nodes
+# 11. List discovered nodes for a connection
+# 12. Get a discovered node by ext_id
+# 13. List IP address pools for a connection
+# 14. Get an IP address pool by ext_id
+# 15. List MAC address pools for a connection
+# 16. Get a MAC address pool by ext_id
+# 17. List server identity pools for a connection
+# 18. Get a server identity pool by ext_id
+# 19. List pre-configured network settings for a connection
+# 20. Get a pre-configured network settings by ext_id
+# 21. List server models for a connection
+# 22. Get a server model by ext_id
+# 23. Delete a hardware provider connection
 
 - name: Hardware providers playbook
   hosts: localhost
@@ -28,6 +43,8 @@
         ip_pool_ext_id: "<ip_pool_ext_id>"
         mac_pool_ext_id: "<mac_pool_ext_id>"
         server_identity_pool_ext_id: "<server_identity_pool_ext_id>"
+        pre_configured_network_settings_ext_id: "<pre_configured_network_settings_ext_id>"
+        server_model_ext_id: "<server_model_ext_id>"
 
     - name: List all hardware providers
       nutanix.ncp.ntnx_hardware_providers_info_v2:
@@ -197,6 +214,40 @@
         connection_ext_id: "{{ connection_ext_id }}"
         ext_id: "{{ server_identity_pool_ext_id }}"
       register: server_identity_pool_info
+      ignore_errors: true
+
+    - name: List pre-configured network settings for a connection
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: pre_configured_network_settings
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+      register: pre_configured_network_settings
+      ignore_errors: true
+
+    - name: Get a pre-configured network settings by ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: pre_configured_network_settings
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+        ext_id: "{{ pre_configured_network_settings_ext_id }}"
+      register: pre_configured_network_settings_info
+      ignore_errors: true
+
+    - name: List server models for a connection
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: server_model
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+      register: server_models
+      ignore_errors: true
+
+    - name: Get a server model by ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: server_model
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+        ext_id: "{{ server_model_ext_id }}"
+      register: server_model_info
       ignore_errors: true
 
     - name: Delete a hardware provider connection
