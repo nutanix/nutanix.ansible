@@ -576,3 +576,5 @@ action_groups:
     - ntnx_generate_ova_download_url_v2
     - ntnx_generate_image_download_url_v2
     - ntnx_volume_group_recovery_points_info_v2
+    - ntnx_consistency_groups_v2
+    - ntnx_consistency_groups_info_v2

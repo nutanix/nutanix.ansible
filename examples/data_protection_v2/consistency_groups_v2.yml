@@ -1,0 +1,78 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a consistency group with VM and volume group members
+# 2. Update the consistency group
+# 3. Get the consistency group using ext_id
+# 4. List all consistency groups
+# 5. List consistency groups with filter
+# 6. List consistency groups with limit
+# 7. List all consistency groups with fetch_all
+# 8. Delete the consistency group
+
+- name: Consistency groups CRUD playbook. Create, update, read and delete consistency groups.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        vm_ext_id: "<vm_ext_id>"
+        volume_group_ext_id: "<volume_group_ext_id>"
+        owner_ext_id: "<owner_ext_id>"
+
+    - name: Create a consistency group with VM and volume group members
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: present
+        name: consistency_group_ansible
+        members:
+          - entity_ext_id: "{{ vm_ext_id }}"
+            entity_type: VM
+          - entity_ext_id: "{{ volume_group_ext_id }}"
+            entity_type: VOLUME_GROUP
+      register: created
+
+    - name: Update the consistency group
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: consistency_group_ansible_updated
+        members:
+          - entity_ext_id: "{{ vm_ext_id }}"
+            entity_type: VM
+      register: updated
+
+    - name: Get the consistency group using ext_id
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: List all consistency groups
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+      register: all_cgs
+
+    - name: List consistency groups with filter
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        filter: "ownerExtId eq '{{ owner_ext_id }}'"
+      register: filtered_cgs
+
+    - name: List consistency groups with limit
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        limit: 1
+      register: limited_cgs
+
+    - name: List all consistency groups with fetch_all
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        fetch_all: true
+      register: fetched_cgs
+
+    - name: Delete the consistency group
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted
