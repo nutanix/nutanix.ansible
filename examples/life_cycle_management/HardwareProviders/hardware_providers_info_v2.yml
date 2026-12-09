@@ -1,0 +1,117 @@
+---
+# Summary:
+# This playbook will do:
+# 1. List all hardware providers
+# 2. List hardware providers with filter
+# 3. List hardware providers with limit
+# 4. List all hardware providers using fetch_all
+# 5. Get a hardware provider using ext_id
+# 6. List connections for a hardware provider
+# 7. Get a connection using ext_id
+# 8. List pre-configured network settings for a connection
+# 9. List pre-configured network settings with filter
+# 10. Get pre-configured network settings using ext_id
+# 11. List server models for a connection
+# 12. Get a server model using ext_id
+
+- name: Hardware Providers info playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <fcvm_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        hardware_provider_ext_id: "5e5a9d0b-8f3d-4c14-9f6f-6b3a3c9c6a01"
+        connection_ext_id: "8300384a-56ee-4750-aeb8-3d1c42908bee"
+        pre_configured_network_settings_ext_id: "3f4a6d0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+        server_model_ext_id: "7c1a2d0b-9e8d-4a5f-8b3c-1d2e3f4a5b6c"
+
+    - name: List all hardware providers
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+      register: result
+      ignore_errors: true
+
+    - name: List hardware providers with filter
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        filter: "name eq 'CiscoIntersight'"
+      register: result
+      ignore_errors: true
+
+    - name: List hardware providers with limit
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List all hardware providers using fetch_all
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: Get a hardware provider using ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        ext_id: "{{ hardware_provider_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List connections for a hardware provider
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Get a connection using ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        ext_id: "{{ connection_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List pre-configured network settings for a connection
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: pre_configured_network_settings
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List pre-configured network settings with filter
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: pre_configured_network_settings
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+        filter: "name eq 'default'"
+      register: result
+      ignore_errors: true
+
+    - name: Get pre-configured network settings using ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: pre_configured_network_settings
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+        ext_id: "{{ pre_configured_network_settings_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List server models for a connection
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: server_model
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Get a server model using ext_id
+      nutanix.ncp.ntnx_hardware_providers_info_v2:
+        resource_type: server_model
+        hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+        connection_ext_id: "{{ connection_ext_id }}"
+        ext_id: "{{ server_model_ext_id }}"
+      register: result
+      ignore_errors: true
