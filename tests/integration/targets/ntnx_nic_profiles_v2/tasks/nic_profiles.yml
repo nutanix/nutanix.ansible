@@ -12,6 +12,7 @@
 - name: Set NIC profile name
   ansible.builtin.set_fact:
     nic_profile_name: "nic_profile_{{ suffix_name }}_{{ random_name }}"
+    project_name: "nic_profile_{{ suffix_name }}_{{ random_name }}_project"
 
 ########################################################################################
 # Fetch host NIC information for NIC profile creation and association
@@ -103,9 +104,9 @@
       - result.changed == true
       - result.failed == false
       - result.response is defined
-      - result.response.name == "{{ nic_profile_name }}_first"
+      - result.response.name == nic_profile_name + "_first"
       - result.response.description == "First NIC profile created by ansible"
-      - result.response.nic_family == "{{ nic_profile.first_nic_profile_family }}"
+      - result.response.nic_family == nic_profile.first_nic_profile_family
       - result.response.capability_config.capability_type == "SRIOV"
     success_msg: "First NIC profile is created successfully"
     fail_msg: "Failed to create first NIC profile"
@@ -135,9 +136,9 @@
       - result.changed == true
       - result.failed == false
       - result.response is defined
-      - result.response.name == "{{ nic_profile_name }}_second"
+      - result.response.name == nic_profile_name + "_second"
       - result.response.description == "Second NIC profile created by ansible"
-      - result.response.nic_family == "{{ nic_profile.second_nic_profile_family }}"
+      - result.response.nic_family == nic_profile.second_nic_profile_family
       - result.response.capability_config.capability_type == "DP_OFFLOAD"
     success_msg: "Second NIC profile is created successfully"
     fail_msg: "Failed to create second NIC profile"
@@ -262,7 +263,7 @@
       - result.changed == true
       - result.failed == false
       - result.response is defined
-      - result.response.name == "{{ nic_profile_name }}_updated"
+      - result.response.name == nic_profile_name + "_updated"
       - result.response.description == "NIC profile updated"
     success_msg: "NIC profile is updated successfully"
     fail_msg: "Failed to update NIC profile"
@@ -334,10 +335,10 @@
       - result.changed == false
       - result.failed == false
       - result.response is defined
-      - result.response.name == "{{ nic_profile_name }}_updated"
+      - result.response.name == nic_profile_name + "_updated"
       - result.response.description == "NIC profile updated"
       - result.response.capability_config.capability_type == "SRIOV"
-      - result.response.nic_family == "{{ nic_profile.first_nic_profile_family }}"
+      - result.response.nic_family == nic_profile.first_nic_profile_family
     success_msg: "NIC profile is fetched successfully"
     fail_msg: "Failed to fetch NIC profile"
 
@@ -404,10 +405,10 @@
       - result.failed == false
       - result.response is defined
       - result.response | length == 1
-      - result.response[0].name == "{{ nic_profile_name }}_second"
+      - result.response[0].name == nic_profile_name + "_second"
       - result.response[0].description == "Second NIC profile created by ansible"
       - result.response[0].capability_config.capability_type == "DP_OFFLOAD"
-      - result.response[0].nic_family == "{{ nic_profile.second_nic_profile_family }}"
+      - result.response[0].nic_family == nic_profile.second_nic_profile_family
     success_msg: "NIC profiles with filter are listed successfully"
     fail_msg: "Failed to list NIC profiles with filter"
 
@@ -455,6 +456,209 @@
     fail_msg: "Unable to list all NIC profiles with fetch_all"
 
 ########################################################################################
+# Share and unshare NIC profile with a project
+########################################################################################
+
+- name: Share NIC profile with a project using check mode enabled
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    project_ext_id: "83083083-0000-0000-0000-000000000002"
+  check_mode: true
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with a project using check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000002"
+    success_msg: "Spec for sharing NIC profile using check mode is generated successfully"
+    fail_msg: "Failed to generate spec for sharing NIC profile using check mode"
+
+- name: Unshare NIC profile from a project using check mode enabled
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: absent
+    ext_id: "{{ todelete[0] }}"
+    project_ext_id: "83083083-0000-0000-0000-000000000002"
+  check_mode: true
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Unshare NIC profile from a project using check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000002"
+    success_msg: "Spec for unsharing NIC profile using check mode is generated successfully"
+    fail_msg: "Failed to generate spec for unsharing NIC profile using check mode"
+
+- name: Create project for share tests
+  nutanix.ncp.ntnx_project_v2:
+    state: present
+    name: "{{ project_name }}"
+    project_id: "{{ project_name }}-id"
+  register: project_result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: project_result
+
+- name: Create project for share tests status
+  ansible.builtin.assert:
+    that:
+      - project_result is defined
+      - project_result.changed == true
+      - project_result.failed == false
+      - project_result.ext_id is defined
+    success_msg: "Project for share tests created successfully"
+    fail_msg: "Unable to create project for share tests"
+
+- name: Set project ext_id
+  ansible.builtin.set_fact:
+    project_ext_id: "{{ project_result.ext_id }}"
+
+- name: Share NIC profile with a project
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    project_ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with a project status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == todelete[0]
+      - result.task_ext_id is defined
+      - result.response.status == "SUCCEEDED"
+    success_msg: "NIC profile is shared with the project successfully"
+    fail_msg: "Failed to share NIC profile with the project"
+
+- name: Fetch the shared NIC profile
+  nutanix.ncp.ntnx_nic_profiles_info_v2:
+    ext_id: "{{ todelete[0] }}"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Fetch the shared NIC profile status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - project_ext_id in (result.response.shared_with_projects | default([], true))
+    success_msg: "NIC profile is shared with the project"
+    fail_msg: "NIC profile is not shared with the project"
+
+- name: Share NIC profile with a wrong ext_id
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "a8b187ac-d859-441b-b54e-344bf5b6812a"
+    project_ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with a wrong ext_id status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == true
+      - result.msg == "Api Exception raised while fetching NIC profile info using ext_id"
+    success_msg: "Share NIC profile with a wrong ext_id passed"
+    fail_msg: "Share NIC profile with a wrong ext_id failed"
+
+- name: Unshare NIC profile from a project
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: absent
+    ext_id: "{{ todelete[0] }}"
+    project_ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Unshare NIC profile from a project status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == todelete[0]
+      - result.task_ext_id is defined
+      - result.response.status == "SUCCEEDED"
+    success_msg: "NIC profile is unshared from the project successfully"
+    fail_msg: "Failed to unshare NIC profile from the project"
+
+- name: Fetch the unshared NIC profile
+  nutanix.ncp.ntnx_nic_profiles_info_v2:
+    ext_id: "{{ todelete[0] }}"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Fetch the unshared NIC profile status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.failed == false
+      - project_ext_id not in (result.response.shared_with_projects | default([], true))
+    success_msg: "NIC profile is no longer shared with the project"
+    fail_msg: "NIC profile is still shared with the project"
+
+- name: Delete the project created for share tests
+  nutanix.ncp.ntnx_project_v2:
+    state: absent
+    ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete the project created for share tests status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == project_ext_id
+    success_msg: "Project created for share tests deleted successfully"
+    fail_msg: "Unable to delete the project created for share tests"
+
+########################################################################################
 # Delete NIC profiles
 ########################################################################################
 
@@ -476,7 +680,7 @@
       - result is defined
       - result.changed == false
       - result.failed == false
-      - result.msg == "NIC profile with ext_id:{{ todelete[0] }} will be deleted."
+      - result.msg == "NIC profile with ext_id:" + todelete[0] + " will be deleted."
     success_msg: "Delete NIC profile with check mode passed"
     fail_msg: "Delete NIC profile with check mode failed"
 

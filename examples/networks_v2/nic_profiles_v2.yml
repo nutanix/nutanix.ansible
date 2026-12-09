@@ -7,7 +7,9 @@
 # 4. List all NIC profiles
 # 5. List NIC profiles with filter
 # 6. List NIC profiles with limit
-# 7. Delete NIC profile
+# 7. Share NIC profile with a project
+# 8. Unshare NIC profile from a project
+# 9. Delete NIC profile
 
 - name: NIC Profiles playbook
   hosts: localhost
@@ -23,6 +25,7 @@
       ansible.builtin.set_fact:
         nic_profile_name: "nic_profile_name"
         nic_family: "15b3:101d"
+        project_ext_id: "26ff200c-e24c-47f7-809b-00a571fe7ecc"
 
     - name: Create NIC profile with SRIOV capability
       nutanix.ncp.ntnx_nic_profiles_v2:
@@ -62,6 +65,20 @@
       nutanix.ncp.ntnx_nic_profiles_info_v2:
         limit: 5
       register: limited_profiles
+
+    - name: Share NIC profile with a project
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: present
+        ext_id: "{{ nic_profile_ext_id }}"
+        project_ext_id: "{{ project_ext_id }}"
+      register: share_result
+
+    - name: Unshare NIC profile from a project
+      nutanix.ncp.ntnx_nic_profiles_v2:
+        state: absent
+        ext_id: "{{ nic_profile_ext_id }}"
+        project_ext_id: "{{ project_ext_id }}"
+      register: unshare_result
 
     - name: Delete NIC profile
       nutanix.ncp.ntnx_nic_profiles_v2:
