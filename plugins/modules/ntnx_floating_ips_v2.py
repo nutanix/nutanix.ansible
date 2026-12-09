@@ -11,12 +11,14 @@ __metaclass__ = type
 DOCUMENTATION = r"""
 ---
 module: ntnx_floating_ips_v2
-short_description: floating_ips module which supports floating_ip CRUD operations
+short_description: floating_ips module which supports floating_ip CRUD, share and unshare operations
 version_added: 2.0.0
 description:
   - Create, Update, Delete floating_ips
+  - Share a floating IP with a project or stop sharing a floating IP with a project.
   - For floating IP  create and delete, module will return tasks status in response after operation.
   - For floating IP update, module will return floating IP info if C(wait) is true, else task status.
+  - For floating IP share and unshare, module will return the task details.
   - This module uses PC v4 APIs based SDKs
 notes:
     - >-
@@ -31,6 +33,12 @@ notes:
     - >-
       B(Update the floating IP for this extId) -
       Required Roles: Account Owner, Administrator, Prism Admin, Super Admin, VPC Admin
+    - >-
+      B(Share the specified floating IP with a project) -
+      Required Roles: Account Owner, Administrator, Prism Admin, Super Admin
+    - >-
+      B(Stop sharing the specified floating IP with a project) -
+      Required Roles: Account Owner, Administrator, Prism Admin, Super Admin
     - "Ref: U(https://developers.nutanix.com/api-reference?namespace=networking)"
 options:
   state:
@@ -38,7 +46,9 @@ options:
       - if C(state) is present, it will create or update the floating IP.
       - If C(state) is set to C(present) and ext_id is not provided then the operation will be create the floating IP
       - If C(state) is set to C(present) and ext_id is provided then the operation will be update the floating IP
+      - If C(state) is set to C(present) and C(project_reference) is provided, the floating IP is shared with the project.
       - If C(state) is set to C(absent) and ext_id is provided , then operation will be delete the floating IP
+      - If C(state) is set to C(absent) and C(project_reference) is provided, the floating IP is unshared from the project.
     type: str
     choices: ['present', 'absent']
   ext_id:
@@ -154,6 +164,19 @@ options:
       - Name of the floating ip.
       - Required for create.
     type: str
+  project_reference:
+    description:
+      - Reference to the project the floating IP is shared with or unshared from.
+      - When provided with C(state) is C(present), the floating IP is shared with the project.
+      - When provided with C(state) is C(absent), the floating IP is unshared from the project.
+      - Requires C(ext_id) of the floating IP to be provided.
+    type: dict
+    suboptions:
+      project_ext_id:
+        description:
+          - External ID of the project that the floating IP is shared or unshared with.
+        type: str
+        required: true
 extends_documentation_fragment:
       - nutanix.ncp.ntnx_credentials
       - nutanix.ncp.ntnx_operations_v2
@@ -162,6 +185,8 @@ extends_documentation_fragment:
 author:
  - Gevorg Khachatryan (@Gevorg-Khachatryan-97)
  - Alaa Bishtawi (@alaa-bish)
+ - Abhinav Bansal (@abhinavbansal29)
+ - George Ghawali (@george-ghawali)
 """
 
 EXAMPLES = r"""
@@ -203,6 +228,28 @@ EXAMPLES = r"""
       vm_nic_association:
         vm_nic_reference: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
     name: "test"
+
+- name: Share a floating IP with a project
+  nutanix.ncp.ntnx_floating_ips_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    ext_id: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
+    project_reference:
+      project_ext_id: "26ff200c-e24c-47f7-809b-00a571fe7ecc"
+
+- name: Unshare a floating IP from a project
+  nutanix.ncp.ntnx_floating_ips_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: absent
+    ext_id: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
+    project_reference:
+      project_ext_id: "26ff200c-e24c-47f7-809b-00a571fe7ecc"
 """
 
 RETURN = r"""
@@ -210,6 +257,7 @@ response:
   description:
     - Floating IP info for update operation
     - Task details for create or delete operation
+    - Task details for share or unshare operation
   returned: always
   type: dict
   sample: {
@@ -263,6 +311,12 @@ ext_id:
   returned: always
   type: str
   sample: "00000000-0000-0000-0000-000000000000"
+
+task_ext_id:
+  description: The external ID of the task.
+  returned: when a task is triggered (create, update, delete, share or unshare)
+  type: str
+  sample: "ZXJnb24=:90458bc7-a12b-4616-ac66-562fdb00c209"
 """
 
 import traceback  # noqa: E402
@@ -288,6 +342,7 @@ from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
     raise_unsupported_update_fields,
     strip_internal_attributes,
+    validate_required_params,
 )
 
 SDK_IMP_ERROR = None
@@ -353,6 +408,10 @@ def get_module_spec():
         private_ip_association=dict(type="dict", options=private_ip_association_spec),
     )
 
+    project_reference_spec = dict(
+        project_ext_id=dict(type="str", required=True),
+    )
+
     module_args = dict(
         ext_id=dict(type="str"),
         project_ext_id=dict(type="str"),
@@ -369,6 +428,11 @@ def get_module_spec():
         ),
         external_subnet_reference=dict(type="str"),
         metadata=dict(type="dict", options=metadata_spec, obj=net_sdk.Metadata),
+        project_reference=dict(
+            type="dict",
+            options=project_reference_spec,
+            obj=net_sdk.ProjectReference,
+        ),
     )
 
     return module_args
@@ -534,6 +598,109 @@ def delete_floating_ip(module, result):
     result["changed"] = True
 
 
+def _generate_project_reference_spec(module, result, msg):
+    """Build the ProjectReference request body from the project_reference param."""
+    sg = SpecGenerator(module)
+    default_spec = net_sdk.ProjectReference()
+    spec, err = sg.generate_spec(
+        obj=default_spec,
+        attr=module.params.get("project_reference"),
+        module_args=dict(project_ext_id=dict(type="str")),
+    )
+    if err:
+        result["error"] = err
+        module.fail_json(msg=msg, **result)
+    return spec
+
+
+def share_floating_ip(module, result):
+    validate_required_params(module, ["ext_id", "project_reference"])
+    floating_ips = get_floating_ip_api_instance(module)
+    ext_id = module.params.get("ext_id")
+    result["ext_id"] = ext_id
+
+    spec = _generate_project_reference_spec(
+        module, result, "Failed generating share floating_ip spec"
+    )
+
+    if module.check_mode:
+        result["response"] = strip_internal_attributes(spec.to_dict())
+        return
+
+    current_spec = get_floating_ip(module, floating_ips, ext_id=ext_id)
+    etag = get_etag(data=current_spec)
+    if not etag:
+        return module.fail_json(
+            "unable to fetch etag for sharing floating_ip", **result
+        )
+
+    kwargs = {"if_match": etag}
+
+    resp = None
+    try:
+        resp = floating_ips.share_floating_ip_by_id(extId=ext_id, body=spec, **kwargs)
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while sharing floating_ip with project",
+        )
+
+    task_ext_id = resp.data.ext_id
+    result["task_ext_id"] = task_ext_id
+    result["response"] = strip_internal_attributes(resp.data.to_dict())
+
+    if task_ext_id and module.params.get("wait"):
+        task_status = wait_for_completion(module, task_ext_id)
+        result["response"] = strip_internal_attributes(task_status.to_dict())
+
+    result["changed"] = True
+
+
+def unshare_floating_ip(module, result):
+    validate_required_params(module, ["ext_id", "project_reference"])
+    floating_ips = get_floating_ip_api_instance(module)
+    ext_id = module.params.get("ext_id")
+    result["ext_id"] = ext_id
+
+    spec = _generate_project_reference_spec(
+        module, result, "Failed generating unshare floating_ip spec"
+    )
+
+    if module.check_mode:
+        result["response"] = strip_internal_attributes(spec.to_dict())
+        return
+
+    current_spec = get_floating_ip(module, floating_ips, ext_id=ext_id)
+    etag = get_etag(data=current_spec)
+    if not etag:
+        return module.fail_json(
+            "unable to fetch etag for unsharing floating_ip", **result
+        )
+
+    kwargs = {"if_match": etag}
+
+    resp = None
+    try:
+        resp = floating_ips.unshare_floating_ip_by_id(extId=ext_id, body=spec, **kwargs)
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while unsharing floating_ip from project",
+        )
+
+    task_ext_id = resp.data.ext_id
+    result["task_ext_id"] = task_ext_id
+    result["response"] = strip_internal_attributes(resp.data.to_dict())
+
+    if task_ext_id and module.params.get("wait"):
+        task_status = wait_for_completion(module, task_ext_id)
+        result["response"] = strip_internal_attributes(task_status.to_dict())
+
+    result["changed"] = True
+
+
 def run_module():
     module = BaseModuleV4(
         argument_spec=get_module_spec(),
@@ -558,12 +725,17 @@ def run_module():
     }
     state = module.params["state"]
     if state == "present":
-        if module.params.get("ext_id"):
+        if module.params.get("project_reference"):
+            share_floating_ip(module, result)
+        elif module.params.get("ext_id"):
             update_floating_ip(module, result)
         else:
             create_floating_ip(module, result)
     else:
-        delete_floating_ip(module, result)
+        if module.params.get("project_reference"):
+            unshare_floating_ip(module, result)
+        else:
+            delete_floating_ip(module, result)
     module.exit_json(**result)
 
 
