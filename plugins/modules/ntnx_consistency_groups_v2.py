@@ -15,9 +15,23 @@ short_description: Create, Update, Delete consistency groups in Nutanix Prism Ce
 version_added: "2.7.0"
 description:
     - This module allows you to create, update, and delete consistency groups in Nutanix Prism Central.
-    - A consistency group is a collection of entities (VMs or volume groups) whose combined snapshot reflects
-      the state of an application at a particular point in time.
+    - Consistency groups enable grouping of entities, such as VMs or volume groups, or both,
+      to ensure the creation of a consistent recovery point across all included entities.
     - This module uses PC v4 APIs based SDKs
+notes:
+    - >-
+      This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
+      The required roles depend on the operation being performed.
+    - >-
+      B(Create Consistency Group) -
+      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
+    - >-
+      B(Update Consistency Group) -
+      Required Roles: CSI System, Disaster Recovery Admin, Kubernetes Data Services System, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
+    - >-
+      B(Delete Consistency Group) -
+      Required Roles: Disaster Recovery Admin, Prism Admin, Project Manager, Self-Service Admin (Deprecated), Super Admin
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=dataprotection)"
 options:
     state:
         description:

@@ -18,6 +18,19 @@ description:
     - If C(ext_id) is provided, fetch details of the specific consistency group.
     - If C(ext_id) is not provided, list multiple consistency groups optionally filtered or paginated.
     - This module uses PC v4 APIs based SDKs
+notes:
+    - >-
+      This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
+      The required roles depend on the operation being performed.
+    - >-
+      B(Get Consistency Group) -
+      Required Roles: CSI System, Disaster Recovery Admin, Disaster Recovery Viewer, Kubernetes Data Services System, Prism Admin, Prism Viewer,
+      Project Manager, Self-Service Admin (Deprecated), Super Admin
+    - >-
+      B(List Consistency Groups) -
+      Required Roles: CSI System, Disaster Recovery Admin, Disaster Recovery Viewer, Kubernetes Data Services System, Prism Admin, Prism Viewer,
+      Project Manager, Self-Service Admin (Deprecated), Super Admin
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=dataprotection)"
 options:
     ext_id:
         description:
