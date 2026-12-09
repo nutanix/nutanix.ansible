@@ -593,6 +593,7 @@ def get_module_spec():
         access_key_credentials=dict(
             type="dict",
             options=access_key_credentials_spec,
+            no_log=True,
         ),
         s3_managed_identity_auth=dict(
             type="dict",
