@@ -1,0 +1,284 @@
+---
+# Plan: validate SDK/API fields with check-mode create and update, exercise the
+# live CRUD lifecycle, idempotency, info pagination/filtering, and error paths.
+
+- name: Start consistency group tests
+  ansible.builtin.debug:
+    msg: Start consistency group tests
+
+- name: Find a VM for the consistency group member
+  nutanix.ncp.ntnx_vms_info_v2:
+    limit: 1
+  register: virtual_machines
+  ignore_errors: true
+
+- name: Assert a VM is available
+  ansible.builtin.assert:
+    that:
+      - virtual_machines.failed == false
+      - virtual_machines.response | length > 0
+      - virtual_machines.response[0].ext_id is defined
+    fail_msg: "A VM is required to create a consistency group"
+    success_msg: "A VM is available for the consistency group"
+
+- name: Generate a random consistency group name
+  ansible.builtin.set_fact:
+    consistency_group_name: >-
+      cg_ansible_{{ query('community.general.random_string',
+      numbers=false, special=false, length=10)[0] }}
+    consistency_group_member_ext_id: "{{ virtual_machines.response[0].ext_id }}"
+    todelete: []
+
+- name: Create consistency group in check mode with all writable attributes
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: present
+    name: "check-mode-consistency-group"
+    project_ext_id: "83083083-0000-0000-0000-000000000000"
+    members:
+      - entity_ext_id: "0143b528-bda8-4753-ae8e-b4c91fd608bc"
+        entity_type: VM
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Assert check-mode consistency group creation
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response.name == "check-mode-consistency-group"
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.members | length == 1
+      - >-
+        result.response.members[0].entity_ext_id ==
+        "0143b528-bda8-4753-ae8e-b4c91fd608bc"
+      - result.response.members[0].entity_type == "VM"
+    fail_msg: "Check-mode consistency group creation failed"
+    success_msg: "Check-mode consistency group creation passed"
+
+- name: Create consistency group
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: present
+    name: "{{ consistency_group_name }}"
+    members:
+      - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+        entity_type: VM
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group creation
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == true
+      - result.ext_id is defined
+      - result.response.ext_id == result.ext_id
+      - result.response.name == consistency_group_name
+      - >-
+        result.response.members[0].entity_ext_id ==
+        consistency_group_member_ext_id
+      - result.response.members[0].entity_type == "VM"
+    fail_msg: "Consistency group creation failed"
+    success_msg: "Consistency group creation passed"
+
+- name: Track created consistency group
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+    consistency_group_ext_id: "{{ result.ext_id }}"
+
+- name: Update consistency group in check mode
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: present
+    ext_id: "{{ consistency_group_ext_id }}"
+    name: "{{ consistency_group_name }}-updated"
+    members:
+      - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+        entity_type: VM
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Assert check-mode consistency group update
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response.name == consistency_group_name + "-updated"
+      - >-
+        result.response.members[0].entity_ext_id ==
+        consistency_group_member_ext_id
+    fail_msg: "Check-mode consistency group update failed"
+    success_msg: "Check-mode consistency group update passed"
+
+- name: Update consistency group
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: present
+    ext_id: "{{ consistency_group_ext_id }}"
+    name: "{{ consistency_group_name }}-updated"
+    members:
+      - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+        entity_type: VM
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group update
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == true
+      - result.ext_id == consistency_group_ext_id
+      - result.response is defined
+    fail_msg: "Consistency group update failed"
+    success_msg: "Consistency group update passed"
+
+- name: Run consistency group update idempotency check
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: present
+    ext_id: "{{ consistency_group_ext_id }}"
+    name: "{{ consistency_group_name }}-updated"
+    members:
+      - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+        entity_type: VM
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group update idempotency
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.skipped == true
+      - result.msg == "Nothing to change."
+    fail_msg: "Consistency group idempotency check failed"
+    success_msg: "Consistency group idempotency check passed"
+
+- name: Get consistency group by External ID
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+    ext_id: "{{ consistency_group_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group get
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.ext_id == consistency_group_ext_id
+      - result.response.ext_id == consistency_group_ext_id
+      - result.response.name == consistency_group_name + "-updated"
+    fail_msg: "Consistency group get failed"
+    success_msg: "Consistency group get passed"
+
+- name: List all consistency groups
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group list
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response | length > 0
+      - result.total_available_results | int > 0
+    fail_msg: "Consistency group list failed"
+    success_msg: "Consistency group list passed"
+
+- name: List consistency groups with limit
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group list limit
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response | length <= 1
+    fail_msg: "Consistency group list limit failed"
+    success_msg: "Consistency group list limit passed"
+
+- name: List consistency groups with filter
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+    filter: "name eq '{{ consistency_group_name }}-updated'"
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group list filter
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response | length == 1
+      - result.response[0].name == consistency_group_name + "-updated"
+    fail_msg: "Consistency group list filter failed"
+    success_msg: "Consistency group list filter passed"
+
+- name: List all consistency groups with fetch_all
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group fetch_all
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.response | length == result.total_available_results | int
+    fail_msg: "Consistency group fetch_all failed"
+    success_msg: "Consistency group fetch_all passed"
+
+- name: Get consistency group with an invalid External ID
+  nutanix.ncp.ntnx_consistency_groups_info_v2:
+    ext_id: "04595a7b-010c-4a89-58dd-060c94e9a1f0"
+  register: result
+  ignore_errors: true
+
+- name: Assert invalid consistency group get
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+      - result.msg is defined
+    fail_msg: "Invalid consistency group get did not fail"
+    success_msg: "Invalid consistency group get failed as expected"
+
+- name: Delete consistency group in check mode
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: absent
+    ext_id: "{{ consistency_group_ext_id }}"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Assert check-mode consistency group deletion
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.msg.startswith("Consistency group with ext_id:")
+      - result.msg.endswith("will be deleted.")
+    fail_msg: "Check-mode consistency group deletion failed"
+    success_msg: "Check-mode consistency group deletion passed"
+
+- name: Delete consistency group
+  nutanix.ncp.ntnx_consistency_groups_v2:
+    state: absent
+    ext_id: "{{ consistency_group_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Assert consistency group deletion
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == true
+      - result.ext_id == consistency_group_ext_id
+    fail_msg: "Consistency group deletion failed"
+    success_msg: "Consistency group deletion passed"
+
+- name: Clear consistency group cleanup list
+  ansible.builtin.set_fact:
+    todelete: []

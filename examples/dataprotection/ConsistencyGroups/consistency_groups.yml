@@ -1,0 +1,74 @@
+---
+- name: Consistency groups lifecycle and information
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: "10.98.0.144"
+      nutanix_username: >-
+        {{ lookup('ansible.builtin.env', 'NUTANIX_USERNAME') }}
+      nutanix_password: >-
+        {{ lookup('ansible.builtin.env', 'NUTANIX_PASSWORD') }}
+      nutanix_port: >-
+        {{ lookup('ansible.builtin.env', 'NUTANIX_PORT') | int }}
+      validate_certs: false
+  tasks:
+    - name: Find a VM to use as a consistency group member
+      nutanix.ncp.ntnx_vms_info_v2:
+        limit: 1
+      register: virtual_machines
+
+    - name: Set consistency group variables
+      ansible.builtin.set_fact:
+        consistency_group_member_ext_id: >-
+          {{ virtual_machines.response[0].ext_id }}
+        consistency_group_name: "ansible-consistency-group"
+
+    - name: Create a consistency group
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: present
+        name: "{{ consistency_group_name }}"
+        members:
+          - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+            entity_type: VM
+      register: consistency_group_created
+
+    - name: Update the consistency group
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: present
+        ext_id: "{{ consistency_group_created.ext_id }}"
+        name: "{{ consistency_group_name }}-updated"
+        members:
+          - entity_ext_id: "{{ consistency_group_member_ext_id }}"
+            entity_type: VM
+      register: consistency_group_updated
+
+    - name: Get the consistency group by External ID
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        ext_id: "{{ consistency_group_updated.ext_id }}"
+      register: consistency_group_get
+
+    - name: List all consistency groups
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+      register: consistency_group_list
+
+    - name: List consistency groups with a filter
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        filter: "name eq '{{ consistency_group_name }}-updated'"
+      register: consistency_group_filtered
+
+    - name: List consistency groups with a limit
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        limit: 1
+      register: consistency_group_limited
+
+    - name: List all consistency groups with fetch_all
+      nutanix.ncp.ntnx_consistency_groups_info_v2:
+        fetch_all: true
+      register: consistency_group_all
+
+    - name: Delete the consistency group
+      nutanix.ncp.ntnx_consistency_groups_v2:
+        state: absent
+        ext_id: "{{ consistency_group_updated.ext_id }}"
+      register: consistency_group_deleted

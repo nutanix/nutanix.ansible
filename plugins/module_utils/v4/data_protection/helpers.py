@@ -179,3 +179,24 @@ def get_recovery_point_store(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching recovery point store info using ext_id",
         )
+
+
+def get_consistency_group(module, api_instance, ext_id):
+    """
+    This method will return consistency group info using external ID.
+    Args:
+        module: Ansible module
+        api_instance: ConsistencyGroupsApi instance from
+            ntnx_dataprotection_py_client sdk
+        ext_id (str): consistency group external ID
+    Returns:
+        consistency_group_info (object): consistency group info
+    """
+    try:
+        return api_instance.get_consistency_group_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching consistency group info using ext_id",
+        )
