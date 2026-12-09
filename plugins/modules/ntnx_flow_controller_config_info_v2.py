@@ -114,6 +114,7 @@ def get_flow_controller_config_info(module, result, api_instance):
 def run_module():
     module = BaseInfoModule(
         argument_spec=get_module_spec(),
+        skip_info_args=True,
         supports_check_mode=False,
     )
 
