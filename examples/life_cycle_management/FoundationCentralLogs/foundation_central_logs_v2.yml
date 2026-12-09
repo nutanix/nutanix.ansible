@@ -1,0 +1,24 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a Foundation Central log bundle for a given time window
+
+- name: Foundation Central logs playbook. Create a Foundation Central log bundle.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Create a Foundation Central log bundle for a time window
+      nutanix.ncp.ntnx_create_foundation_central_log_v2:
+        start_time: "2027-01-01T00:00:00+00:00"
+        end_time: "2027-01-02T00:00:00+00:00"
+      register: created
+
+    - name: Print the Foundation Central log bundle task result
+      ansible.builtin.debug:
+        msg: "{{ created }}"
