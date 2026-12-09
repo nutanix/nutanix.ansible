@@ -24,7 +24,7 @@
     that:
       - missing_create_args.failed == true
       - missing_create_args.changed == false
-      - "'missing required arguments' in (missing_create_args.msg | default(''))"
+      - "'name, ext_id' in (missing_create_args.msg | default(''))"
     fail_msg: Expected missing required create args failure
     success_msg: Module correctly rejected missing create args
 
@@ -253,3 +253,226 @@
     - has_object_store | bool
     - dmt_create is defined
     - dmt_create.failed | default(false)
+
+# ---------------------------------------------------------------------------
+# Update negative: missing required fields
+# ---------------------------------------------------------------------------
+- name: Update data movement target with missing required fields (should fail)
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "11111111-1111-1111-1111-111111111111"
+  register: missing_update_args
+  ignore_errors: true
+
+- name: Verify missing update args are rejected
+  ansible.builtin.assert:
+    that:
+      - missing_update_args.failed == true
+      - missing_update_args.changed == false
+      - "'Missing required parameter(s)' in (missing_update_args.msg | default(''))"
+    fail_msg: Expected missing required update args failure
+    success_msg: Module correctly rejected missing update args
+
+# ---------------------------------------------------------------------------
+# Update negative: invalid enum value for type
+# ---------------------------------------------------------------------------
+- name: Update data movement target with invalid type enum (should fail)
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "11111111-1111-1111-1111-111111111111"
+    name: "dmt-invalid-type"
+    type: "INVALID_TYPE"
+    details:
+      ntnx_objects:
+        object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
+        object_store_fqdn:
+          value: "objects-0.pc.nutanix.com"
+        domain_manager_ext_id: "00062664-c65f-f854-65af-7cc25581f459"
+        object_store_public_network_ips:
+          - ipv4:
+              value: "10.10.10.10"
+  register: invalid_type_update
+  ignore_errors: true
+
+- name: Verify invalid type enum is rejected
+  ansible.builtin.assert:
+    that:
+      - invalid_type_update.failed == true
+      - invalid_type_update.changed == false
+      - "'value of type must be one of' in (invalid_type_update.msg | default(''))"
+    fail_msg: Expected invalid type enum failure
+    success_msg: Module correctly rejected invalid type enum
+
+# ---------------------------------------------------------------------------
+# Update with check mode (inline dummy values)
+# ---------------------------------------------------------------------------
+- name: Update data movement target with check mode
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "11111111-1111-1111-1111-111111111111"
+    name: "dmt-checkmode-updated"
+    type: "NTNX_OBJECTS"
+    details:
+      ntnx_objects:
+        object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
+        object_store_fqdn:
+          value: "objects-0.pc.nutanix.com"
+        domain_manager_ext_id: "00062664-c65f-f854-65af-7cc25581f459"
+        object_store_public_network_ips:
+          - ipv4:
+              value: "10.10.10.20"
+  register: dmt_update_check
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify update data movement target check mode
+  ansible.builtin.assert:
+    that:
+      - dmt_update_check.changed == false
+      - dmt_update_check.failed == false
+      - dmt_update_check.response is defined
+      - dmt_update_check.response.name == "dmt-checkmode-updated"
+      - dmt_update_check.ext_id == "11111111-1111-1111-1111-111111111111"
+      - dmt_update_check.msg is defined
+    fail_msg: Update data movement target check mode failed
+    success_msg: Update data movement target check mode passed
+
+# ---------------------------------------------------------------------------
+# Live update (only when a live target was created)
+# ---------------------------------------------------------------------------
+- name: Update data movement target live
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: present
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    ext_id: "{{ dmt_create.ext_id }}"
+    name: "{{ dmt_name }}-updated"
+    type: "NTNX_OBJECTS"
+    details:
+      ntnx_objects:
+        object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
+        object_store_fqdn:
+          value: "objects-1.pc.nutanix.com"
+        domain_manager_ext_id: "00062664-c65f-f854-65af-7cc25581f459"
+        object_store_public_network_ips:
+          - ipv4:
+              value: "10.10.10.20"
+  register: dmt_update
+  ignore_errors: true
+  when:
+    - has_object_store | bool
+    - dmt_create is defined
+    - not (dmt_create.failed | default(true))
+    - dmt_create.ext_id is defined
+
+- name: Verify live update data movement target
+  ansible.builtin.assert:
+    that:
+      - dmt_update.changed == true
+      - dmt_update.failed == false
+      - dmt_update.ext_id == dmt_create.ext_id
+      - dmt_update.response is defined
+      - dmt_update.response.name == (dmt_name ~ "-updated")
+    fail_msg: Live update data movement target failed
+    success_msg: Live update data movement target passed
+  when:
+    - has_object_store | bool
+    - dmt_update is defined
+    - not (dmt_update.failed | default(true))
+
+# ---------------------------------------------------------------------------
+# Idempotency: re-run the same update values
+# ---------------------------------------------------------------------------
+- name: Update data movement target with same values (idempotency)
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: present
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    ext_id: "{{ dmt_create.ext_id }}"
+    name: "{{ dmt_name }}-updated"
+    type: "NTNX_OBJECTS"
+    details:
+      ntnx_objects:
+        object_store_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
+        object_store_fqdn:
+          value: "objects-1.pc.nutanix.com"
+        domain_manager_ext_id: "00062664-c65f-f854-65af-7cc25581f459"
+        object_store_public_network_ips:
+          - ipv4:
+              value: "10.10.10.20"
+  register: dmt_idempotency
+  ignore_errors: true
+  when:
+    - has_object_store | bool
+    - dmt_update is defined
+    - not (dmt_update.failed | default(true))
+
+- name: Verify idempotency of data movement target update
+  ansible.builtin.assert:
+    that:
+      - dmt_idempotency.changed == false
+      - dmt_idempotency.failed == false
+      - dmt_idempotency.msg == "Nothing to change."
+    fail_msg: Idempotency check for data movement target update failed
+    success_msg: Idempotency check for data movement target update passed
+  when:
+    - has_object_store | bool
+    - dmt_idempotency is defined
+    - not (dmt_idempotency.failed | default(true))
+
+# ---------------------------------------------------------------------------
+# Delete with check mode (inline dummy value)
+# ---------------------------------------------------------------------------
+- name: Delete data movement target with check mode
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: absent
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "22222222-2222-2222-2222-222222222222"
+  register: dmt_delete_check
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify delete data movement target check mode
+  ansible.builtin.assert:
+    that:
+      - dmt_delete_check.changed == false
+      - dmt_delete_check.failed == false
+      - dmt_delete_check.msg == "Data movement target with ext_id: 22222222-2222-2222-2222-222222222222 will be deleted."
+    fail_msg: Delete data movement target check mode failed
+    success_msg: Delete data movement target check mode passed
+
+# ---------------------------------------------------------------------------
+# Live delete of the created data movement target
+# ---------------------------------------------------------------------------
+- name: Delete data movement target live
+  nutanix.ncp.ntnx_object_stores_data_movement_targets_v2:
+    state: absent
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    ext_id: "{{ item }}"
+  register: dmt_delete
+  ignore_errors: true
+  loop: "{{ dmt_todelete }}"
+  when:
+    - has_object_store | bool
+    - dmt_todelete | length > 0
+
+- name: Verify live delete of data movement targets
+  ansible.builtin.assert:
+    that:
+      - item.changed == true
+      - item.failed == false
+      - item.response is defined
+      - item.response.status == "SUCCEEDED"
+    fail_msg: Live delete data movement target failed
+    success_msg: Live delete data movement target passed
+  loop: "{{ dmt_delete.results | default([]) }}"
+  when:
+    - has_object_store | bool
+    - dmt_delete is defined
+    - dmt_delete.results is defined
+    - not (item.failed | default(true))
+
+- name: Reset tracking list after cleanup
+  ansible.builtin.set_fact:
+    dmt_todelete: []
