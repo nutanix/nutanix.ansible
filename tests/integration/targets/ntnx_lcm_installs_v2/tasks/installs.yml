@@ -1,5 +1,5 @@
 ---
-# Test plan for ntnx_lcm_installs_v2 (action module).
+# Test plan for ntnx_lcm_install_v2 (action module).
 #
 # Feature under test: LCM Installs (PerformInstall).
 #   POST /lifecycle/v4.5/operations/$actions/install
@@ -45,7 +45,7 @@
 ########################################################################################
 
 - name: Check_mode - Perform install with all attributes
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
     entity_install_spec:
       - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
@@ -79,7 +79,7 @@
 ########################################################################################
 
 - name: Negative - Perform install without entity_install_spec
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
   register: neg_missing_spec
   ignore_errors: true
@@ -94,7 +94,7 @@
     fail_msg: "Negative test failed - missing entity_install_spec not detected"
 
 - name: Negative - entity_install_spec entry missing install_version
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     cluster_ext_id: "00062e00-87eb-ef15-0000-00000000b71a"
     entity_install_spec:
       - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
@@ -111,7 +111,7 @@
     fail_msg: "Negative test failed - missing install_version not detected"
 
 - name: Negative - invalid state value
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     state: absent
     entity_install_spec:
       - entity_uuid: "15570c98-beaf-4633-afd2-b6a306ff1001"
@@ -129,7 +129,7 @@
     fail_msg: "Negative test failed - invalid state not detected"
 
 - name: Negative - Perform install on a non-existent entity (live)
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     entity_install_spec:
       - entity_uuid: "deadbeef-dead-beef-dead-beefdeadbeef"
         install_version: "0.0.0"
@@ -194,7 +194,7 @@
 ########################################################################################
 
 - name: Real install - required fields only (entity_install_spec)
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     entity_install_spec:
       - entity_uuid: "{{ target_entity_uuid }}"
         install_version: "{{ target_install_version }}"
@@ -219,7 +219,7 @@
     - not real_install_min.failed
 
 - name: Real install - all fields (max_wait_time_in_secs + cluster_ext_id)
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     cluster_ext_id: "{{ cluster_ext_id | default(omit) }}"
     entity_install_spec:
       - entity_uuid: "{{ target_entity_uuid }}"

@@ -9,7 +9,7 @@ __metaclass__ = type
 
 DOCUMENTATION = r"""
 ---
-module: ntnx_lcm_installs_v2
+module: ntnx_lcm_install_v2
 short_description: Perform an install operation on one or more LCM entities
 version_added: "2.7.0"
 description:
@@ -24,7 +24,7 @@ notes:
     - >-
       B(Perform an install operation on one or more LCM entities.) -
       Required Roles: Cluster Admin, Prism Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=life_cycle_management&version=v4.5#tag/Installs/operation/performInstall)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=lifecycle)"
 options:
     state:
         description:
@@ -77,7 +77,7 @@ author:
 
 EXAMPLES = r"""
 - name: Perform an install operation on an LCM entity
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
@@ -88,7 +88,7 @@ EXAMPLES = r"""
   register: result
 
 - name: Perform an install operation with max wait time
-  nutanix.ncp.ntnx_lcm_installs_v2:
+  nutanix.ncp.ntnx_lcm_install_v2:
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
@@ -165,7 +165,6 @@ error:
     description: This field typically holds information about if the task have errors that occurred during the task execution
     returned: When an error occurs
     type: str
-    sample: "Failed generating the install spec"
 failed:
     description: This field typically holds information about if the task have failed
     returned: always
@@ -274,7 +273,7 @@ def run_module():
     result = {
         "changed": False,
         "response": None,
-        "task_ext_id": None,
+        "failed": False,
     }
 
     api_instance = get_install_api_instance(module)
