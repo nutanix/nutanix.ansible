@@ -585,3 +585,5 @@ action_groups:
     - ntnx_data_movers_v2
     - ntnx_data_movers_generate_session_v2
     - ntnx_data_movers_info_v2
+    - ntnx_replication_bandwidth_policy_v2
+    - ntnx_replication_bandwidth_policies_info_v2
