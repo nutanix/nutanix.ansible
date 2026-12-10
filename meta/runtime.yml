@@ -582,3 +582,4 @@ action_groups:
     - ntnx_consistency_groups_info_v2
     - ntnx_flow_controller_config_v2
     - ntnx_flow_controller_config_info_v2
+    - ntnx_stigs_scan_result_download_v2
