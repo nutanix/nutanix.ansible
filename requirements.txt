@@ -12,7 +12,7 @@ ntnx-dataprotection-py-client==17.7.0.27670
 ntnx-datapolicies-py-client==4.3.1
 ntnx-lifecycle-py-client==4.3.1
 ntnx-objects-py-client==17.7.0.27693
-ntnx-security-py-client==4.1.2
+ntnx-security-py-client==17.7.0.27418
 ntnx-licensing-py-client==4.4.1
 ntnx-multidomain-py-client==4.4.1b1
 ntnx-monitoring-py-client==4.3.2

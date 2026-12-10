@@ -1,0 +1,32 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Download the STIG scan result file to the SDK default download location
+# 2. Download the STIG scan result file to a specific destination path
+
+- name: STIG scan result download playbook. Download the generated STIG scan result file.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Download the STIG scan result file
+      nutanix.ncp.ntnx_stigs_scan_result_download_v2:
+      register: result
+
+    - name: Print downloaded STIG scan result file path
+      ansible.builtin.debug:
+        msg: "{{ result.response.path }}"
+
+    - name: Download the STIG scan result file to a specific destination path
+      nutanix.ncp.ntnx_stigs_scan_result_download_v2:
+        dest: "/tmp/stig_scan_result.zip"
+      register: result_dest
+
+    - name: Print downloaded STIG scan result file path at destination
+      ansible.builtin.debug:
+        msg: "{{ result_dest.response.path }}"
