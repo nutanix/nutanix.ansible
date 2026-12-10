@@ -1,0 +1,297 @@
+---
+- name: Start ntnx_data_movers_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_data_movers_v2 tests
+
+- name: Generate random name suffix
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=8) | first }}"
+
+- name: Set data mover names
+  ansible.builtin.set_fact:
+    dm_name: "ansible-dm-{{ random_name }}"
+
+- name: Initialize todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+# A data mover is a singleton per owner/project. Remove any pre-existing
+# data movers so this self-contained target can create its own.
+- name: List any pre-existing data movers
+  nutanix.ncp.ntnx_data_movers_info_v2:
+  register: pre_existing
+  ignore_errors: true
+
+- name: Delete any pre-existing data movers
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: absent
+    ext_id: "{{ item.ext_id }}"
+  loop: "{{ pre_existing.response | default([]) }}"
+  register: pre_cleanup
+  ignore_errors: true
+
+#################################### Create ####################################
+
+- name: Create data mover with check mode enabled
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: present
+    name: "ansible-dm-checkmode"
+    description: "test-ansible-data-mover-desc"
+    preferred_protocol: "GRPC"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Create data mover with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == "ansible-dm-checkmode"
+      - result.response.description == "test-ansible-data-mover-desc"
+      - result.response.preferred_protocol == "GRPC"
+    fail_msg: "Create data mover with check mode enabled failed"
+    success_msg: "Create data mover with check mode enabled passed"
+
+- name: Create data mover
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: present
+    name: "{{ dm_name }}"
+    description: "Data mover created by Ansible integration test"
+    preferred_protocol: "GRPC"
+  register: result
+  ignore_errors: true
+
+- name: Create data mover status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response.name == "{{ dm_name }}"
+      - result.response.description == "Data mover created by Ansible integration test"
+      - result.response.preferred_protocol == "GRPC"
+    fail_msg: "Create data mover failed"
+    success_msg: "Create data mover passed"
+
+- name: Add data mover ext_id to todelete list
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+    dm_ext_id: "{{ result.ext_id }}"
+
+#################################### Negative create ####################################
+
+- name: Create data mover without name (negative)
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: present
+    description: "missing name"
+  register: result
+  ignore_errors: true
+
+- name: Create data mover without name status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: "Create data mover without name should have failed"
+    success_msg: "Create data mover without name failed as expected"
+
+#################################### Info ####################################
+
+- name: Get data mover using ext_id
+  nutanix.ncp.ntnx_data_movers_info_v2:
+    ext_id: "{{ dm_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Get data mover using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == "{{ dm_ext_id }}"
+      - result.response.ext_id == "{{ dm_ext_id }}"
+      - result.response.name == "{{ dm_name }}"
+    fail_msg: "Get data mover using ext_id failed"
+    success_msg: "Get data mover using ext_id passed"
+
+- name: List all data movers
+  nutanix.ncp.ntnx_data_movers_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all data movers status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length > 0
+      - result.total_available_results is defined
+      - result.total_available_results > 0
+    fail_msg: "List all data movers failed"
+    success_msg: "List all data movers passed"
+
+- name: List data movers with limit
+  nutanix.ncp.ntnx_data_movers_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List data movers with limit status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+    fail_msg: "List data movers with limit failed"
+    success_msg: "List data movers with limit passed"
+
+- name: List data movers with filter
+  nutanix.ncp.ntnx_data_movers_info_v2:
+    filter: "name eq '{{ dm_name }}'"
+  register: result
+  ignore_errors: true
+
+- name: List data movers with filter status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+      - result.response[0].name == "{{ dm_name }}"
+    fail_msg: "List data movers with filter failed"
+    success_msg: "List data movers with filter passed"
+
+- name: List all data movers with fetch_all
+  nutanix.ncp.ntnx_data_movers_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all data movers with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: "List all data movers with fetch_all failed"
+    success_msg: "List all data movers with fetch_all passed"
+
+- name: Get data mover with non-existent ext_id (negative)
+  nutanix.ncp.ntnx_data_movers_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get data mover with non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: "Get data mover with non-existent ext_id should have failed"
+    success_msg: "Get data mover with non-existent ext_id failed as expected"
+
+#################################### Generate session ####################################
+
+- name: Generate data session with check mode enabled
+  nutanix.ncp.ntnx_data_movers_generate_session_v2:
+    ext_id: "83083083-0000-0000-0000-000000000000"
+    operation_type: "READ"
+    spec:
+      vm_disk_recovery_point_reference:
+        vm_recovery_point_ext_id: "2a114c0e-9431-49ec-85ef-9f5b0047ab8c"
+        recovery_point_ext_id: "8f16775e-218d-4535-a278-3e1ea899e8d6"
+        disk_recovery_point_ext_id: "6f1c01bd-4833-4101-80bd-04e1af60d0f4"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Generate data session with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.operation_type == "READ"
+    fail_msg: "Generate data session with check mode enabled failed"
+    success_msg: "Generate data session with check mode enabled passed"
+
+- name: Generate data session with non-existent data mover (negative)
+  nutanix.ncp.ntnx_data_movers_generate_session_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+    operation_type: "WRITE"
+    spec:
+      volume_group_disk_reference:
+        volume_group_ext_id: "5e2867e1-e7db-4d35-8cbb-d6cc32acb208"
+        disk_ext_id: "ff207e17-dc6d-4a21-8ab5-628567c10c74"
+  register: result
+  ignore_errors: true
+
+- name: Generate data session with non-existent data mover status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: "Generate data session with non-existent data mover should have failed"
+    success_msg: "Generate data session with non-existent data mover failed as expected"
+
+#################################### Delete ####################################
+
+- name: Delete data mover with check mode enabled
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: absent
+    ext_id: "{{ dm_ext_id }}"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Delete data mover with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Data mover with ext_id:{{ dm_ext_id }} will be deleted."
+    fail_msg: "Delete data mover with check mode enabled failed"
+    success_msg: "Delete data mover with check mode enabled passed"
+
+- name: Delete data mover
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: absent
+    ext_id: "{{ dm_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete data mover status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == "{{ dm_ext_id }}"
+      - result.response.status == "SUCCEEDED"
+    fail_msg: "Delete data mover failed"
+    success_msg: "Delete data mover passed"
+
+- name: Remove deleted data mover from todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+#################################### Cleanup ####################################
+
+- name: Cleanup any remaining data movers created by this target
+  nutanix.ncp.ntnx_data_movers_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []

@@ -171,6 +171,18 @@ def get_consistency_group_api_instance(module):
     return ntnx_dataprotection_py_client.ConsistencyGroupsApi(client)
 
 
+def get_data_mover_api_instance(module):
+    """
+    This method will return the data movers api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): data movers api instance
+    """
+    client = get_api_client(module)
+    return ntnx_dataprotection_py_client.DataMoversApi(client)
+
+
 def get_replication_bandwidth_policies_api_instance(module):
     """
     This method will return the replication bandwidth policies api instance.
