@@ -23,7 +23,7 @@ notes:
     - >-
       B(Generate a Data Session) -
       Required Roles: Backup Admin, Prism Admin, Project Admin, Project Manager, Super Admin, Tenant Admin, Tenant Consumer
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=data_protection)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=dataprotection)"
 options:
     state:
         description:
@@ -42,6 +42,7 @@ options:
     operation_type:
         description:
             - Access type requested for the data session.
+            - Supported values are READ and WRITE
         type: str
         choices:
             - READ

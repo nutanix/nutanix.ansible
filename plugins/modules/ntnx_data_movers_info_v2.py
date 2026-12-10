@@ -29,7 +29,7 @@ notes:
       B(List all the Data Movers) -
       Required Roles: Backup Admin, Disaster Recovery Admin, Disaster Recovery Viewer, Prism Admin, Prism Viewer, Project Admin, Project Manager,
       Super Admin, Tenant Admin, Tenant Consumer
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=data_protection)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=dataprotection)"
 options:
     ext_id:
         description:

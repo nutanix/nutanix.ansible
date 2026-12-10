@@ -26,7 +26,7 @@ notes:
     - >-
       B(Delete a Data Mover) -
       Required Roles: Backup Admin, Prism Admin, Project Admin, Project Manager, Super Admin, Tenant Admin, Tenant Consumer
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=data_protection)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=dataprotection)"
 options:
     state:
         description:
@@ -57,6 +57,12 @@ options:
         type: str
         choices:
             - GRPC
+    project_ext_id:
+        description:
+            - External identifier of the project that owns the data mover.
+            - Set by the server at creation time.
+            - Tenants see only data movers that belong to their project.
+        type: str
 extends_documentation_fragment:
     - nutanix.ncp.ntnx_credentials
     - nutanix.ncp.ntnx_operations_v2
@@ -78,6 +84,7 @@ EXAMPLES = r"""
     name: "data_mover_ansible"
     description: "Data mover created by Ansible"
     preferred_protocol: "GRPC"
+    project_ext_id: "00000000-0000-0000-0000-000000000000"
   register: result
   ignore_errors: true
 

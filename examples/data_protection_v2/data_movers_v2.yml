@@ -25,6 +25,7 @@
         vm_recovery_point_ext_id: "<vm_recovery_point_ext_id>"
         recovery_point_ext_id: "<recovery_point_ext_id>"
         disk_recovery_point_ext_id: "<disk_recovery_point_ext_id>"
+        project_ext_id: "<project_ext_id>"
 
     - name: Create a data mover
       nutanix.ncp.ntnx_data_movers_v2:
@@ -32,16 +33,13 @@
         name: "data_mover_ansible"
         description: "Data mover created by Ansible"
         preferred_protocol: "GRPC"
+        project_ext_id: "{{ project_ext_id }}"
       register: created
 
     - name: Get the data mover using ext_id
       nutanix.ncp.ntnx_data_movers_info_v2:
         ext_id: "{{ created.ext_id }}"
       register: info
-
-    - name: Print data mover details
-      ansible.builtin.debug:
-        msg: "{{ info }}"
 
     - name: List all data movers
       nutanix.ncp.ntnx_data_movers_info_v2:
