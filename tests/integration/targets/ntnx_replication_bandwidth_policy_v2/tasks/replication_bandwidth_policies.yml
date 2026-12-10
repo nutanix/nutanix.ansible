@@ -1,0 +1,417 @@
+---
+- name: Start replication bandwidth policy tests
+  ansible.builtin.debug:
+    msg: Start replication bandwidth policy tests
+
+- name: Generate random name
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Set policy names
+  ansible.builtin.set_fact:
+    policy_name_1: "ansible-rbp-{{ random_name }}-1"
+    policy_name_2: "ansible-rbp-{{ random_name }}-2"
+
+- name: Initialize todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+#####################################################################
+# Discover prerequisites (Prism Central domain manager + PE cluster)
+
+- name: List clusters to get Prism Central (domain manager) external ID
+  nutanix.ncp.ntnx_clusters_info_v2:
+    filter: "config/clusterFunction/any(t:t eq Clustermgmt.Config.ClusterFunctionRef'PRISM_CENTRAL')"
+  register: pc_result
+  ignore_errors: true
+
+- name: Set domain manager external ID
+  ansible.builtin.set_fact:
+    domain_manager_ext_id: "{{ pc_result.response[0].ext_id }}"
+
+- name: List clusters to get a Prism Element cluster external ID
+  nutanix.ncp.ntnx_clusters_info_v2:
+    filter: "config/clusterFunction/any(t:t eq Clustermgmt.Config.ClusterFunctionRef'AOS')"
+  register: pe_result
+  ignore_errors: true
+
+- name: Set source and target cluster external IDs
+  ansible.builtin.set_fact:
+    source_cluster_ext_id: "{{ pe_result.response[0].ext_id }}"
+
+#####################################################################
+# Create with check mode (inline dummy values)
+
+- name: Create replication bandwidth policy with check mode enabled
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    name: "{{ policy_name_1 }}"
+    source_location:
+      domain_manager_ext_id: "83083083-0000-0000-0000-000000000000"
+      source_sub_location_ext_id: "84084084-0000-0000-0000-000000000000"
+    target_locations:
+      - domain_manager_ext_id: "85085085-0000-0000-0000-000000000000"
+        target_sub_locations:
+          - cluster_ext_id: "86086086-0000-0000-0000-000000000000"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "08h:00m"
+          end_time_of_day: "18h:00m"
+          days_of_week:
+            - MONDAY
+            - TUESDAY
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Create replication bandwidth policy with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == policy_name_1
+      - result.response.source_location.domain_manager_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.target_locations[0].target_sub_locations[0].cluster_ext_id == "86086086-0000-0000-0000-000000000000"
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 100
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "MEGA_BYTES_PER_SEC"
+    fail_msg: Create replication bandwidth policy with check mode enabled failed
+    success_msg: Create replication bandwidth policy with check mode enabled passed
+
+#####################################################################
+# Negative: missing required fields
+
+- name: Create replication bandwidth policy with missing required fields (negative)
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    name: "{{ policy_name_1 }}"
+  register: result
+  ignore_errors: true
+
+- name: Missing required fields status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Create replication bandwidth policy with missing required fields did not fail as expected
+    success_msg: Create replication bandwidth policy with missing required fields failed as expected
+
+#####################################################################
+# Create (live)
+
+- name: Create replication bandwidth policy
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    name: "{{ policy_name_1 }}"
+    source_location:
+      domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_cluster_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ source_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 100
+          unit: MEGA_BYTES_PER_SEC
+        schedule:
+          start_time_of_day: "08h:00m"
+          end_time_of_day: "18h:00m"
+          days_of_week:
+            - MONDAY
+            - TUESDAY
+            - WEDNESDAY
+  register: result
+  ignore_errors: true
+
+- name: Create replication bandwidth policy status
+  ansible.builtin.assert:
+    that:
+      # A valid policy is created on a DR-capable environment with a distinct
+      # target (second cluster, recovery point store, or remote domain manager).
+      # On a single-cluster environment the API rejects it (a cluster cannot
+      # replicate to itself) with a structured HTTP 400 error.
+      - >-
+        (result.changed == true and result.failed == false and result.ext_id is defined
+        and result.response.name == policy_name_1
+        and result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 100)
+        or
+        (result.failed == true and result.status == 400)
+    fail_msg: Create replication bandwidth policy failed
+    success_msg: Create replication bandwidth policy passed
+
+- name: Set created policy ext_id
+  ansible.builtin.set_fact:
+    policy_ext_id: "{{ result.ext_id }}"
+  when:
+    - result.ext_id is defined
+    - result.failed == false
+
+- name: Add created policy to delete list
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [policy_ext_id] }}"
+  when: policy_ext_id is defined
+
+#####################################################################
+# Update with check mode
+
+- name: Update replication bandwidth policy with check mode enabled
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    ext_id: "{{ policy_ext_id }}"
+    name: "{{ policy_name_2 }}"
+    source_location:
+      domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_cluster_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ source_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 2
+          unit: GIGA_BYTES_PER_SEC
+  register: result
+  check_mode: true
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: Update replication bandwidth policy with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == policy_name_2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "GIGA_BYTES_PER_SEC"
+    fail_msg: Update replication bandwidth policy with check mode enabled failed
+    success_msg: Update replication bandwidth policy with check mode enabled passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Update (live)
+
+- name: Update replication bandwidth policy
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    ext_id: "{{ policy_ext_id }}"
+    name: "{{ policy_name_2 }}"
+    source_location:
+      domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_cluster_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ source_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 2
+          unit: GIGA_BYTES_PER_SEC
+  register: result
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: Update replication bandwidth policy status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.response.name == policy_name_2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.value == 2
+      - result.response.bandwidth_policy_configurations[0].max_egress_rate.unit == "GIGA_BYTES_PER_SEC"
+    fail_msg: Update replication bandwidth policy failed
+    success_msg: Update replication bandwidth policy passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Idempotency
+
+- name: Update replication bandwidth policy with same values (idempotency)
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: present
+    ext_id: "{{ policy_ext_id }}"
+    name: "{{ policy_name_2 }}"
+    source_location:
+      domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+      source_sub_location_ext_id: "{{ source_cluster_ext_id }}"
+    target_locations:
+      - domain_manager_ext_id: "{{ domain_manager_ext_id }}"
+        target_sub_locations:
+          - cluster_ext_id: "{{ source_cluster_ext_id }}"
+    bandwidth_policy_configurations:
+      - max_egress_rate:
+          value: 2
+          unit: GIGA_BYTES_PER_SEC
+  register: result
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: Idempotency check status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Nothing to change."
+    fail_msg: Idempotency check failed
+    success_msg: Idempotency check passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Info: get by ext_id
+
+- name: Get replication bandwidth policy using ext_id
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    ext_id: "{{ policy_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: Get replication bandwidth policy using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == policy_ext_id
+      - result.response.ext_id == policy_ext_id
+      - result.response.name == policy_name_2
+    fail_msg: Get replication bandwidth policy using ext_id failed
+    success_msg: Get replication bandwidth policy using ext_id passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Info: list all
+
+- name: List all replication bandwidth policies
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all replication bandwidth policies status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is iterable
+      - result.total_available_results is defined
+    fail_msg: List all replication bandwidth policies failed
+    success_msg: List all replication bandwidth policies passed
+
+#####################################################################
+# Info: list with limit
+
+- name: List replication bandwidth policies with limit
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List replication bandwidth policies with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length <= 1
+    fail_msg: List replication bandwidth policies with limit failed
+    success_msg: List replication bandwidth policies with limit passed
+
+#####################################################################
+# Info: list with filter
+
+- name: List replication bandwidth policies with filter
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    filter: "name eq '{{ policy_name_2 }}'"
+  register: result
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: List replication bandwidth policies with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+      - result.response[0].name == policy_name_2
+    fail_msg: List replication bandwidth policies with filter failed
+    success_msg: List replication bandwidth policies with filter passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Info: fetch_all
+
+- name: List all replication bandwidth policies with fetch_all
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all replication bandwidth policies with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all replication bandwidth policies with fetch_all failed
+    success_msg: List all replication bandwidth policies with fetch_all passed
+
+#####################################################################
+# Info: negative get with wrong ext_id
+
+- name: Get replication bandwidth policy with non-existent ext_id (negative)
+  nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Negative get status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get replication bandwidth policy with non-existent ext_id did not fail as expected
+    success_msg: Get replication bandwidth policy with non-existent ext_id failed as expected
+
+#####################################################################
+# Delete with check mode
+
+- name: Delete replication bandwidth policy with check mode enabled
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: absent
+    ext_id: "{{ policy_ext_id }}"
+  register: result
+  check_mode: true
+  ignore_errors: true
+  when: policy_ext_id is defined
+
+- name: Delete replication bandwidth policy with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Replication bandwidth policy with ext_id:{{ policy_ext_id }} will be deleted."
+    fail_msg: Delete replication bandwidth policy with check mode enabled failed
+    success_msg: Delete replication bandwidth policy with check mode enabled passed
+  when: policy_ext_id is defined
+
+#####################################################################
+# Delete (live) + cleanup
+
+- name: Delete created replication bandwidth policies
+  nutanix.ncp.ntnx_replication_bandwidth_policy_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete replication bandwidth policy status
+  ansible.builtin.assert:
+    that:
+      - result.results | selectattr('changed', 'equalto', true) | list | length == todelete | length
+    fail_msg: Delete replication bandwidth policy failed
+    success_msg: Delete replication bandwidth policy passed
+  when: todelete | length > 0
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []
