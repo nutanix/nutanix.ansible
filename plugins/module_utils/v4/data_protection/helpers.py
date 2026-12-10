@@ -199,3 +199,23 @@ def get_consistency_group(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching consistency group info using ext_id",
         )
+
+
+def get_replication_bandwidth_policy(module, api_instance, ext_id):
+    """
+    This method will return replication bandwidth policy info using external ID.
+    Args:
+        module: Ansible module
+        api_instance: ReplicationBandwidthPoliciesApi instance from ntnx_dataprotection_py_client sdk
+        ext_id (str): replication bandwidth policy external ID
+    Returns:
+        replication_bandwidth_policy_info (object): replication bandwidth policy info
+    """
+    try:
+        return api_instance.get_replication_bandwidth_policy_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching replication bandwidth policy info using ext_id",
+        )
