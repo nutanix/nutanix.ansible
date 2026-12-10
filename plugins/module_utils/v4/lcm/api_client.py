@@ -345,6 +345,21 @@ def get_lcm_images_api_instance(module):
     return ntnx_lifecycle_py_client.ImagesApi(api_client=api_client)
 
 
+def get_foundation_central_logs_api_instance(module):
+    """
+    This method will return Foundation Central logs API instance.
+
+    The Foundation Central logs APIs collect a Foundation Central log bundle
+    for a given time window.
+    Args:
+        module (object): Ansible module object
+    return:
+        api_instance (object): v4 Foundation Central logs api instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_lifecycle_py_client.FoundationCentralLogsApi(api_client=api_client)
+
+
 def get_install_api_instance(module):
     """
     This method will return LCM installs API instance.
