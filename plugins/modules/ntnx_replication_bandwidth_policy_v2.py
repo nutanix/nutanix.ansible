@@ -123,8 +123,7 @@ options:
     suboptions:
       max_egress_rate:
         description:
-          - A composite object representing the bandwidth limit,
-            combining a numeric value and its corresponding unit.
+          - The maximum egress bandwidth allowed.
         type: dict
         required: false
         suboptions:
@@ -233,9 +232,6 @@ EXAMPLES = r"""
     state: present
     ext_id: "cf1a7c8e-3b1f-4f4e-8c0e-2f9a7f9b1d2c"
     name: "ansible-replication-bandwidth-policy-updated"
-    source_location:
-      domain_manager_ext_id: "18553f0f-7b41-4115-bf42-2f698fbe7523"
-      source_sub_location_ext_id: "000647b8-ddb3-6bbb-0000-000000028f57"
     target_locations:
       - domain_manager_ext_id: "28663f0f-7b41-4115-bf42-2f698fbe7524"
         target_sub_locations:

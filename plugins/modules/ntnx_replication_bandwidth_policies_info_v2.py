@@ -46,29 +46,49 @@ author:
 EXAMPLES = r"""
 - name: Get replication bandwidth policy using ext_id
   nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     ext_id: "cf1a7c8e-3b1f-4f4e-8c0e-2f9a7f9b1d2c"
   register: result
   ignore_errors: true
 
 - name: List all replication bandwidth policies
   nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
   register: result
   ignore_errors: true
 
 - name: List replication bandwidth policies with filter
   nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     filter: "name eq 'ansible-replication-bandwidth-policy'"
   register: result
   ignore_errors: true
 
 - name: List replication bandwidth policies with limit
   nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     limit: 1
   register: result
   ignore_errors: true
 
 - name: List all replication bandwidth policies with fetch_all
   nutanix.ncp.ntnx_replication_bandwidth_policies_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     fetch_all: true
   register: result
   ignore_errors: true
