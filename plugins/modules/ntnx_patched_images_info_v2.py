@@ -10,7 +10,7 @@ __metaclass__ = type
 
 DOCUMENTATION = r"""
 ---
-module: ntnx_patched_imagess_info_v2
+module: ntnx_patched_images_info_v2
 short_description: Fetch Life Cycle Management (LCM) patched images info
 version_added: "2.7.0"
 description:
@@ -48,7 +48,7 @@ author:
 
 EXAMPLES = r"""
 - name: Get patched image using ext_id
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     nutanix_host: "{{ fcvm_ip }}"
     nutanix_username: "{{ fcvm_username }}"
     nutanix_password: "{{ fcvm_password }}"
@@ -58,7 +58,7 @@ EXAMPLES = r"""
   ignore_errors: true
 
 - name: List all patched images
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     nutanix_host: "{{ fcvm_ip }}"
     nutanix_username: "{{ fcvm_username }}"
     nutanix_password: "{{ fcvm_password }}"
@@ -67,7 +67,7 @@ EXAMPLES = r"""
   ignore_errors: true
 
 - name: List patched images with filter
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     nutanix_host: "{{ fcvm_ip }}"
     nutanix_username: "{{ fcvm_username }}"
     nutanix_password: "{{ fcvm_password }}"
@@ -77,7 +77,7 @@ EXAMPLES = r"""
   ignore_errors: true
 
 - name: List patched images with limit
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     nutanix_host: "{{ fcvm_ip }}"
     nutanix_username: "{{ fcvm_username }}"
     nutanix_password: "{{ fcvm_password }}"
