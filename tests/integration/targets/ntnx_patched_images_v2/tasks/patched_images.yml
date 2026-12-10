@@ -1,6 +1,6 @@
 ---
 ############################################################################
-# Test plan for ntnx_patched_images_v2 and ntnx_patched_imagess_info_v2
+# Test plan for ntnx_patched_images_v2 and ntnx_patched_images_info_v2
 #
 # The patched images feature (LCM / Foundation Central) creates a customized
 # hypervisor or host OS image by combining a base image with patches for a set
@@ -343,7 +343,7 @@
 ############################################################################
 
 - name: List all patched images
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
   register: list_result
   ignore_errors: true
 
@@ -370,7 +370,7 @@
 ############################################################################
 
 - name: List patched images with limit
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     limit: 1
   register: limit_result
   ignore_errors: true
@@ -398,7 +398,7 @@
 ############################################################################
 
 - name: List patched images with filter
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     filter: "name eq '{{ image_name }}'"
   register: filter_result
   ignore_errors: true
@@ -416,7 +416,7 @@
 ############################################################################
 
 - name: Get patched image with invalid ext_id
-  nutanix.ncp.ntnx_patched_imagess_info_v2:
+  nutanix.ncp.ntnx_patched_images_info_v2:
     ext_id: "{{ fake_ext_id }}"
   register: result
   ignore_errors: true
