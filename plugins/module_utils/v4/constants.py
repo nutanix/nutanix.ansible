@@ -109,3 +109,4 @@ class Tasks:
         NETWORK_MAPPING = "networkMappingExtId"
         NOTIFICATION = "notificationExtId"
         PRESIGNED_URL = "presigned_url"
+        DATA_MOVER = "data_mover_ext_id"

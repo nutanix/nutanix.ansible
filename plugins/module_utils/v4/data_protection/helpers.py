@@ -199,3 +199,23 @@ def get_consistency_group(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching consistency group info using ext_id",
         )
+
+
+def get_data_mover(module, api_instance, ext_id):
+    """
+    This method will return data mover info using external ID.
+    Args:
+        module: Ansible module
+        api_instance: DataMoversApi instance from ntnx_dataprotection_py_client sdk
+        ext_id (str): data mover external ID
+    Returns:
+        data_mover_info (object): data mover info
+    """
+    try:
+        return api_instance.get_data_mover_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching data mover info using ext_id",
+        )
