@@ -14,7 +14,7 @@
       validate_certs: false
   tasks:
     - name: Create a Foundation Central log bundle for a time window
-      nutanix.ncp.ntnx_create_foundation_central_log_v2:
+      nutanix.ncp.ntnx_foundation_central_log_v2:
         start_time: "2027-01-01T00:00:00+00:00"
         end_time: "2027-01-02T00:00:00+00:00"
       register: created

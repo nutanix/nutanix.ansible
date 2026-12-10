@@ -10,7 +10,7 @@ __metaclass__ = type
 
 DOCUMENTATION = r"""
 ---
-module: ntnx_create_foundation_central_log_v2
+module: ntnx_foundation_central_log_v2
 short_description: Create a Foundation Central log bundle
 version_added: "2.7.0"
 description:
@@ -60,7 +60,7 @@ author:
 
 EXAMPLES = r"""
 - name: Create a Foundation Central log bundle for a time window
-  nutanix.ncp.ntnx_create_foundation_central_log_v2:
+  nutanix.ncp.ntnx_foundation_central_log_v2:
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
