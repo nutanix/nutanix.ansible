@@ -97,7 +97,7 @@ def get_route_table(module, api_instance, ext_id):
         api_instance (object): Route table API instance from SDK
         ext_id (str): route table external ID
     return:
-        subnet_info (object): route table info
+        route_table_info (object): route table info
     """
     try:
         return api_instance.get_route_table_by_id(extId=ext_id).data
