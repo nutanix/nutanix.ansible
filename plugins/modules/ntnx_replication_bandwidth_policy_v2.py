@@ -606,10 +606,10 @@ def delete_replication_bandwidth_policy(module, result, api_instance):
     result["ext_id"] = ext_id
 
     if module.check_mode:
-        result[
-            "msg"
-        ] = "Replication bandwidth policy with ext_id:{0} will be deleted.".format(
-            ext_id
+        result["msg"] = (
+            "Replication bandwidth policy with ext_id:{0} will be deleted.".format(
+                ext_id
+            )
         )
         return
 
