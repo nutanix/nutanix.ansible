@@ -148,7 +148,6 @@
     policy_ext_id: "{{ result.ext_id }}"
   when:
     - result.ext_id is defined
-    - result.failed == false
 
 - name: Add created policy to delete list
   ansible.builtin.set_fact:
