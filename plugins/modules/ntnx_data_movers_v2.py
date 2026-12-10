@@ -199,6 +199,7 @@ def get_module_spec():
     module_args = dict(
         ext_id=dict(type="str"),
         name=dict(type="str"),
+        project_ext_id=dict(type="str"),
         description=dict(type="str"),
         preferred_protocol=dict(
             type="str",
