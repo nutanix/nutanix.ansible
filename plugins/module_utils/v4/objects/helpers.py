@@ -149,3 +149,26 @@ def get_storage_backend(module, storage_backends_api, object_store_ext_id, ext_i
             exception=e,
             msg="Api Exception raised while fetching object store storage backend info using ext_id",
         )
+
+
+def get_bucket_migration(module, bucket_migrations_api, object_store_ext_id, ext_id):
+    """
+    This method will return bucket migration info using external ID.
+    Args:
+        module: Ansible module
+        bucket_migrations_api: BucketMigrationsApi instance
+        object_store_ext_id (str): object store external ID
+        ext_id (str): bucket migration external ID
+    return:
+        bucket_migration_info (object): bucket migration info
+    """
+    try:
+        return bucket_migrations_api.get_bucket_migration_by_id(
+            objectStoreExtId=object_store_ext_id, extId=ext_id
+        ).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching object store bucket migration info using ext_id",
+        )

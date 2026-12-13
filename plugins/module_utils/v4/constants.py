@@ -101,6 +101,7 @@ class Tasks:
         REPLICATION_BANDWIDTH_POLICY = (
             "dataprotection:config:replication-bandwidth-policy"
         )
+        BUCKET_MIGRATION = "objects:config:bucket-migration"
 
     class CompletetionDetailsName:
         """Completion details name for the task entities affected"""
