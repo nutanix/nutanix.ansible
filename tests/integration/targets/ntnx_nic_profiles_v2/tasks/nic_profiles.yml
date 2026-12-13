@@ -455,6 +455,153 @@
     fail_msg: "Unable to list all NIC profiles with fetch_all"
 
 ########################################################################################
+# Share and Unshare NIC profile with a project
+########################################################################################
+
+- name: Share NIC profile with a project using check mode
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    project_reference:
+      project_ext_id: "83083083-0000-0000-0000-000000000000"
+  check_mode: true
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with a project using check mode status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
+    success_msg: "Spec for sharing NIC profile with a project using check mode is generated successfully"
+    fail_msg: "Failed to generate spec for sharing NIC profile with a project using check mode"
+
+- name: Share NIC profile with missing ext_id
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    project_reference:
+      project_ext_id: "83083083-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with missing ext_id status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == true
+    success_msg: "NIC profile is not shared when ext_id is missing"
+    fail_msg: "Failed negative test: sharing NIC profile with missing ext_id"
+
+- name: Fetch projects to find a shareable (non-default) project
+  nutanix.ncp.ntnx_projects_info_v2:
+  register: projects_info
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: projects_info
+
+# A NIC profile cannot be shared with the project it is directly associated
+# with (the default project). Only pick a non-default project when one exists.
+- name: Set a shareable (non-default) project ext_id
+  ansible.builtin.set_fact:
+    project_ext_id: "{{ (projects_info.response | rejectattr('is_default', 'equalto', true) | list | first).ext_id }}"
+  when:
+    - projects_info.response is defined
+    - (projects_info.response | rejectattr('is_default', 'equalto', true) | list | length) > 0
+
+- name: Share NIC profile with a project
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    project_reference:
+      project_ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: project_ext_id is defined
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Share NIC profile with a project status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.response.status == "SUCCEEDED"
+      - result.ext_id == todelete[0]
+    success_msg: "NIC profile is shared with the project successfully"
+    fail_msg: "Failed to share NIC profile with the project"
+  when: project_ext_id is defined
+
+- name: Unshare NIC profile from a project using check mode
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: absent
+    ext_id: "{{ todelete[0] }}"
+    project_reference:
+      project_ext_id: "83083083-0000-0000-0000-000000000000"
+  check_mode: true
+  register: result
+  ignore_errors: true
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Unshare NIC profile from a project using check mode status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
+    success_msg: "Spec for unsharing NIC profile from a project using check mode is generated successfully"
+    fail_msg: "Failed to generate spec for unsharing NIC profile from a project using check mode"
+
+- name: Unshare NIC profile from a project
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: absent
+    ext_id: "{{ todelete[0] }}"
+    project_reference:
+      project_ext_id: "{{ project_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: project_ext_id is defined
+
+- name: Debug result
+  ansible.builtin.debug:
+    var: result
+
+- name: Unshare NIC profile from a project status
+  ansible.builtin.assert:
+    that:
+      - result is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.response.status == "SUCCEEDED"
+      - result.ext_id == todelete[0]
+    success_msg: "NIC profile is unshared from the project successfully"
+    fail_msg: "Failed to unshare NIC profile from the project"
+  when: project_ext_id is defined
+
+########################################################################################
 # Delete NIC profiles
 ########################################################################################
 
