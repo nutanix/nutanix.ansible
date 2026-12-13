@@ -29,7 +29,7 @@ notes:
     - >-
       B(Delete a bucket migration) -
       Required Roles: Objects Admin, Objects Editor, Prism Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=object_storage_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=objects)"
 options:
     state:
         description:
@@ -248,6 +248,16 @@ def get_module_spec():
     return module_args
 
 
+def _params_without_state(module):
+    """Ansible's ``state`` param collides with the SDK's ``BucketMigration.state``
+    field (IDLE/QUEUED/RUNNING/...), so drop it before feeding params to the
+    SpecGenerator. The state param has already been dispatched by run_module()
+    at this point."""
+    attr = deepcopy(module.params)
+    attr.pop("state", None)
+    return attr
+
+
 def create_bucket_migration(module, bucket_migrations_api, result):
     validate_required_params(
         module,
@@ -257,7 +267,7 @@ def create_bucket_migration(module, bucket_migrations_api, result):
 
     sg = SpecGenerator(module)
     default_spec = objects_sdk.BucketMigration()
-    spec, err = sg.generate_spec(obj=default_spec)
+    spec, err = sg.generate_spec(obj=default_spec, attr=_params_without_state(module))
     if err:
         result["error"] = err
         module.fail_json(
@@ -321,7 +331,9 @@ def update_bucket_migration(module, bucket_migrations_api, result):
     )
 
     sg = SpecGenerator(module)
-    update_spec, err = sg.generate_spec(obj=deepcopy(old_spec))
+    update_spec, err = sg.generate_spec(
+        obj=deepcopy(old_spec), attr=_params_without_state(module)
+    )
     if err:
         result["error"] = err
         module.fail_json(
