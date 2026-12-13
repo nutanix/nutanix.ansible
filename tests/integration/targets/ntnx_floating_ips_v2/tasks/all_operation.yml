@@ -186,6 +186,7 @@
 - name: Define variable
   ansible.builtin.set_fact:
     todelete: "{{ todelete + [result.response[0].ext_id] }}"
+    fip1_ext_id: "{{ result.response[0].ext_id }}"
 
 - name: Get floating_ips using ext_id
   nutanix.ncp.ntnx_floating_ips_info_v2:
@@ -202,6 +203,118 @@
 
     fail_msg: " Unable to list fips "
     success_msg: " fips listed successfully "
+
+##############################################################
+# Share / Unshare floating IP with a project
+- name: Create a dedicated project to share the floating IP with
+  nutanix.ncp.ntnx_project_v2:
+    state: present
+    name: "{{ fip1_name }}_share_project"
+  register: share_project
+  ignore_errors: true
+
+- name: Set share project ext_id fact
+  ansible.builtin.set_fact:
+    share_project_ext_id: "{{ share_project.ext_id }}"
+
+- name: Share floating IP with a project with check mode enabled
+  nutanix.ncp.ntnx_floating_ips_v2:
+    project_share_action: share
+    ext_id: "00000000-0000-0000-0000-000000000000"
+    project_ext_id: "11111111-1111-1111-1111-111111111111"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Share floating IP with check mode status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "11111111-1111-1111-1111-111111111111"
+      - result.ext_id == "00000000-0000-0000-0000-000000000000"
+    fail_msg: "Share floating IP with check mode failed"
+    success_msg: "Share floating IP with check mode passed"
+
+- name: Unshare floating IP from a project with check mode enabled
+  nutanix.ncp.ntnx_floating_ips_v2:
+    project_share_action: unshare
+    ext_id: "00000000-0000-0000-0000-000000000000"
+    project_ext_id: "11111111-1111-1111-1111-111111111111"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Unshare floating IP with check mode status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.project_ext_id == "11111111-1111-1111-1111-111111111111"
+      - result.ext_id == "00000000-0000-0000-0000-000000000000"
+    fail_msg: "Unshare floating IP with check mode failed"
+    success_msg: "Unshare floating IP with check mode passed"
+
+- name: Share floating IP with the project
+  nutanix.ncp.ntnx_floating_ips_v2:
+    project_share_action: share
+    ext_id: "{{ fip1_ext_id }}"
+    project_ext_id: "{{ share_project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Share floating IP status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == fip1_ext_id
+      - result.task_ext_id is defined
+    fail_msg: "Unable to share floating IP with project"
+    success_msg: "Floating IP shared with project successfully"
+
+- name: Unshare floating IP from the project
+  nutanix.ncp.ntnx_floating_ips_v2:
+    project_share_action: unshare
+    ext_id: "{{ fip1_ext_id }}"
+    project_ext_id: "{{ share_project_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Unshare floating IP status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == fip1_ext_id
+      - result.task_ext_id is defined
+    fail_msg: "Unable to unshare floating IP from project"
+    success_msg: "Floating IP unshared from project successfully"
+
+- name: Negative test - share floating IP without project_ext_id
+  nutanix.ncp.ntnx_floating_ips_v2:
+    project_share_action: share
+    ext_id: "{{ fip1_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Negative share floating IP status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: "Sharing floating IP without project_ext_id should have failed"
+    success_msg: "Sharing floating IP without project_ext_id failed as expected"
+
+- name: Delete the dedicated share project
+  nutanix.ncp.ntnx_project_v2:
+    state: absent
+    ext_id: "{{ share_project_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: share_project_ext_id is defined
 
 ##############################################################
 - name: Check idempotency
