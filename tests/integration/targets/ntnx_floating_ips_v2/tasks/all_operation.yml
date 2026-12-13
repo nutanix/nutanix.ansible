@@ -45,6 +45,9 @@
     state: present
     name: "{{ fip1_name }}"
     project_ext_id: "83083083-0000-0000-0000-000000000000"
+    shared_with_projects:
+      - "11111111-1111-1111-1111-111111111111"
+      - "22222222-2222-2222-2222-222222222222"
     external_subnet_reference: "{{ external_nat_subnet.uuid }}"
     floating_ip:
       ipv4:
@@ -63,6 +66,7 @@
       - result.response.floating_ip.ipv4.value == "{{ external_nat_subnets[0].floating_ip }}"
       - result.response.external_subnet_reference == "{{ external_nat_subnet.uuid }}"
       - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.shared_with_projects == ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"]
     fail_msg: " Unable to create floating ip with external subnet uuid with check mode"
     success_msg: " Floating ip with external subnet uuid created successfully with check mode"
 
@@ -205,116 +209,283 @@
     success_msg: " fips listed successfully "
 
 ##############################################################
-# Share / Unshare floating IP with a project
-- name: Create a dedicated project to share the floating IP with
+# Tests for shared_with_projects on floating IPs
+# (same scenarios as nutanix_subnets_v2 / ntnx_vpcs_v2)
+#
+# Floating IP share/unshare is networking v4.5+. PCs that only negotiate
+# v4.4 return 404 for /$actions/share — probe once and skip when unavailable.
+##############################################################
+- name: Create projects for floating IP sharing tests
   nutanix.ncp.ntnx_project_v2:
     state: present
-    name: "{{ fip1_name }}_share_project"
-  register: share_project
+    name: "{{ fip1_name }}-ansible-fip-project-{{ item }}"
+    project_id: "{{ fip1_name }}-ansible-fip-project-id-{{ item }}"
+  register: create_fip_share_projects_result
+  loop: "{{ range(1, 4) | list }}"
   ignore_errors: true
 
-- name: Set share project ext_id fact
+- name: Status of projects creation for floating IP sharing tests
+  ansible.builtin.assert:
+    that:
+      - item.changed == true
+      - item.failed == false
+      - item.response is defined
+      - item.ext_id is defined
+      - item.ext_id | length > 0
+      - item.response.state == "ACTIVE"
+    fail_msg: "Unable to create project for floating IP sharing tests"
+    success_msg: "Project for floating IP sharing tests created successfully"
+  loop: "{{ create_fip_share_projects_result.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Set project facts for floating IP sharing tests
   ansible.builtin.set_fact:
-    share_project_ext_id: "{{ share_project.ext_id }}"
+    fip_share_project1:
+      uuid: "{{ create_fip_share_projects_result.results[0].ext_id }}"
+    fip_share_project2:
+      uuid: "{{ create_fip_share_projects_result.results[1].ext_id }}"
+    fip_share_project3:
+      uuid: "{{ create_fip_share_projects_result.results[2].ext_id }}"
 
-- name: Share floating IP with a project with check mode enabled
+#################################################################
+# Create a dedicated floating IP, then probe share API availability
+#################################################################
+- name: Create floating IP for sharing tests
   nutanix.ncp.ntnx_floating_ips_v2:
-    project_share_action: share
-    ext_id: "00000000-0000-0000-0000-000000000000"
-    project_ext_id: "11111111-1111-1111-1111-111111111111"
+    state: present
+    wait: true
+    name: "{{ fip1_name }}_shared"
+    external_subnet_reference: "{{ external_nat_subnet.uuid }}"
   register: result
-  check_mode: true
   ignore_errors: true
 
-- name: Share floating IP with check mode status
+- name: Status of create floating IP for sharing tests
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == false
       - result.response is defined
-      - result.response.project_ext_id == "11111111-1111-1111-1111-111111111111"
-      - result.ext_id == "00000000-0000-0000-0000-000000000000"
-    fail_msg: "Share floating IP with check mode failed"
-    success_msg: "Share floating IP with check mode passed"
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response.name == "{{ fip1_name }}_shared"
+      - result.response.external_subnet_reference == "{{ external_nat_subnet.uuid }}"
+    fail_msg: "Create floating IP for sharing tests failed"
+    success_msg: "Created floating IP for sharing tests"
 
-- name: Unshare floating IP from a project with check mode enabled
+- name: Set shared floating IP ext_id
+  ansible.builtin.set_fact:
+    shared_fip_ext_id: "{{ result.ext_id }}"
+    todelete: "{{ todelete + [result.ext_id] }}"
+
+- name: Probe floating IP share API (share with two projects)
   nutanix.ncp.ntnx_floating_ips_v2:
-    project_share_action: unshare
-    ext_id: "00000000-0000-0000-0000-000000000000"
-    project_ext_id: "11111111-1111-1111-1111-111111111111"
-  register: result
-  check_mode: true
+    state: present
+    ext_id: "{{ shared_fip_ext_id }}"
+    shared_with_projects:
+      - "{{ fip_share_project1.uuid }}"
+      - "{{ fip_share_project2.uuid }}"
+  register: fip_share_probe_result
   ignore_errors: true
 
-- name: Unshare floating IP with check mode status
+- name: Set floating IP share API availability flag
+  ansible.builtin.set_fact:
+    fip_share_api_available: "{{ not (fip_share_probe_result.failed | default(false) and (fip_share_probe_result.status | default(0)) == 404) }}"
+
+- name: Debug floating IP share API availability
+  ansible.builtin.debug:
+    msg: "Floating IP share/unshare API not available on this PC (404 on networking v4.4) - skipping share scenarios"
+  when: not (fip_share_api_available | bool)
+
+- name: Status of floating IP share with two projects
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response.project_ext_id == "11111111-1111-1111-1111-111111111111"
-      - result.ext_id == "00000000-0000-0000-0000-000000000000"
-    fail_msg: "Unshare floating IP with check mode failed"
-    success_msg: "Unshare floating IP with check mode passed"
+      - fip_share_probe_result.response is defined
+      - fip_share_probe_result.changed == true
+      - fip_share_probe_result.failed == false
+      - fip_share_probe_result.response.shared_with_projects is defined
+      - fip_share_probe_result.response.shared_with_projects | length == 2
+      - (fip_share_probe_result.response.shared_with_projects | sort) == ([fip_share_project1.uuid, fip_share_project2.uuid] | sort)
+    fail_msg: "Floating IP share with two projects failed"
+    success_msg: "Floating IP shared with two projects successfully"
+  when: fip_share_api_available | bool
 
-- name: Share floating IP with the project
+#################################################################
+# Scenario: create with shared_with_projects (when share API is available)
+#################################################################
+- name: Delete probe floating IP before create-with-shares scenario
   nutanix.ncp.ntnx_floating_ips_v2:
-    project_share_action: share
-    ext_id: "{{ fip1_ext_id }}"
-    project_ext_id: "{{ share_project_ext_id }}"
+    state: absent
+    ext_id: "{{ shared_fip_ext_id }}"
+  ignore_errors: true
+  when: fip_share_api_available | bool
+
+- name: Create floating IP shared with two projects on create
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    wait: true
+    name: "{{ fip1_name }}_shared_create"
+    external_subnet_reference: "{{ external_nat_subnet.uuid }}"
+    shared_with_projects:
+      - "{{ fip_share_project1.uuid }}"
+      - "{{ fip_share_project2.uuid }}"
   register: result
   ignore_errors: true
+  when: fip_share_api_available | bool
 
-- name: Share floating IP status
+- name: Status of create floating IP with shared_with_projects
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response.name == "{{ fip1_name }}_shared_create"
+      - result.response.shared_with_projects is defined
+      - result.response.shared_with_projects | length == 2
+      - (result.response.shared_with_projects | sort) == ([fip_share_project1.uuid, fip_share_project2.uuid] | sort)
+    fail_msg: "Create floating IP with shared_with_projects failed"
+    success_msg: "Created floating IP with shared_with_projects"
+  when: fip_share_api_available | bool
+
+- name: Update shared floating IP ext_id after create-with-shares
+  ansible.builtin.set_fact:
+    shared_fip_ext_id: "{{ result.ext_id }}"
+    todelete: "{{ todelete + [result.ext_id] }}"
+  when: fip_share_api_available | bool and result.ext_id is defined
+
+#################################################################
+# Scenario: share with all three projects (add a project)
+#################################################################
+- name: Update floating IP to share with all three projects
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ shared_fip_ext_id }}"
+    shared_with_projects:
+      - "{{ fip_share_project1.uuid }}"
+      - "{{ fip_share_project2.uuid }}"
+      - "{{ fip_share_project3.uuid }}"
+  register: result
+  ignore_errors: true
+  when: fip_share_api_available | bool
+
+- name: Status of floating IP share with all three projects
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response.shared_with_projects is not none
+      - result.response.shared_with_projects | length == 3
+      - (result.response.shared_with_projects | sort) == ([fip_share_project1.uuid, fip_share_project2.uuid, fip_share_project3.uuid] | sort)
+    fail_msg: "Floating IP share with all three projects failed"
+    success_msg: "Floating IP shared with all three projects successfully"
+  when: fip_share_api_available | bool
+
+#################################################################
+# Scenario: sharing idempotency (share with the same three projects again)
+#################################################################
+- name: Update floating IP sharing with the same projects (idempotency)
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ shared_fip_ext_id }}"
+    shared_with_projects:
+      - "{{ fip_share_project1.uuid }}"
+      - "{{ fip_share_project2.uuid }}"
+      - "{{ fip_share_project3.uuid }}"
+  register: result
+  ignore_errors: true
+  when: fip_share_api_available | bool
+
+- name: Status of floating IP sharing idempotency
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.skipped == true
+      - result.msg == "Nothing to change."
+    fail_msg: "Floating IP sharing idempotency failed"
+    success_msg: "Floating IP sharing idempotency passed"
+  when: fip_share_api_available | bool
+
+#################################################################
+# Scenario: reconcile shared projects to a subset (drop one, keep two)
+#################################################################
+- name: Update floating IP to reconcile shared projects to a subset
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ shared_fip_ext_id }}"
+    shared_with_projects:
+      - "{{ fip_share_project2.uuid }}"
+      - "{{ fip_share_project3.uuid }}"
+  register: result
+  ignore_errors: true
+  when: fip_share_api_available | bool
+
+- name: Status of floating IP reconcile shared projects to a subset
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response.shared_with_projects is not none
+      - result.response.shared_with_projects | length == 2
+      - (result.response.shared_with_projects | sort) == ([fip_share_project2.uuid, fip_share_project3.uuid] | sort)
+      - fip_share_project1.uuid not in result.response.shared_with_projects
+    fail_msg: "Floating IP reconcile shared projects to a subset failed"
+    success_msg: "Floating IP reconciled shared projects to a subset successfully"
+  when: fip_share_api_available | bool
+
+#################################################################
+# Scenario: unshare from all projects
+#################################################################
+- name: Update floating IP to unshare from all projects
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ shared_fip_ext_id }}"
+    shared_with_projects: []
+  register: result
+  ignore_errors: true
+  when: fip_share_api_available | bool
+
+- name: Status of floating IP unshare from all projects
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == true
+      - result.response.shared_with_projects is none or result.response.shared_with_projects | length == 0
+    fail_msg: "Floating IP unshare from all projects failed with error"
+    success_msg: "Floating IP unshare from all projects completed"
+  when: fip_share_api_available | bool
+
+- name: Delete shared floating IP
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: absent
+    ext_id: "{{ shared_fip_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: shared_fip_ext_id is defined
+
+- name: Delete shared floating IP status
   ansible.builtin.assert:
     that:
       - result.changed == true
       - result.failed == false
-      - result.ext_id == fip1_ext_id
-      - result.task_ext_id is defined
-    fail_msg: "Unable to share floating IP with project"
-    success_msg: "Floating IP shared with project successfully"
+      - result.response.status == "SUCCEEDED"
+      - result.ext_id == shared_fip_ext_id
+    fail_msg: "Unable to delete shared floating IP"
+    success_msg: "Shared floating IP deleted successfully"
+  when: shared_fip_ext_id is defined
 
-- name: Unshare floating IP from the project
-  nutanix.ncp.ntnx_floating_ips_v2:
-    project_share_action: unshare
-    ext_id: "{{ fip1_ext_id }}"
-    project_ext_id: "{{ share_project_ext_id }}"
-  register: result
-  ignore_errors: true
-
-- name: Unshare floating IP status
-  ansible.builtin.assert:
-    that:
-      - result.changed == true
-      - result.failed == false
-      - result.ext_id == fip1_ext_id
-      - result.task_ext_id is defined
-    fail_msg: "Unable to unshare floating IP from project"
-    success_msg: "Floating IP unshared from project successfully"
-
-- name: Negative test - share floating IP without project_ext_id
-  nutanix.ncp.ntnx_floating_ips_v2:
-    project_share_action: share
-    ext_id: "{{ fip1_ext_id }}"
-  register: result
-  ignore_errors: true
-
-- name: Negative share floating IP status
-  ansible.builtin.assert:
-    that:
-      - result.failed == true
-      - result.changed == false
-    fail_msg: "Sharing floating IP without project_ext_id should have failed"
-    success_msg: "Sharing floating IP without project_ext_id failed as expected"
-
-- name: Delete the dedicated share project
+- name: Delete projects created for floating IP sharing tests
   nutanix.ncp.ntnx_project_v2:
     state: absent
-    ext_id: "{{ share_project_ext_id }}"
-  register: result
+    ext_id: "{{ item }}"
+  loop:
+    - "{{ fip_share_project1.uuid }}"
+    - "{{ fip_share_project2.uuid }}"
+    - "{{ fip_share_project3.uuid }}"
   ignore_errors: true
-  when: share_project_ext_id is defined
+  when: fip_share_project1 is defined and fip_share_project2 is defined and fip_share_project3 is defined
 
 ##############################################################
 - name: Check idempotency
@@ -322,7 +493,7 @@
     state: present
     name: "{{ fip1_name }}"
     external_subnet_reference: "{{ external_nat_subnet.uuid }}"
-    ext_id: "{{ result.ext_id }}"
+    ext_id: "{{ fip1_ext_id }}"
   register: result
   ignore_errors: true
 

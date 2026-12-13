@@ -6,8 +6,8 @@
 # 3. Get floating ips using ext id
 # 4. List all floating ips
 # 5. List all floating ips with fetch_all
-# 6. Share floating ip with a project
-# 7. Unshare floating ip from a project
+# 6. Share floating ip with projects via shared_with_projects
+# 7. Unshare floating ip from all projects
 # 8. Delete floating ip
 
 - name: Floating IP playbook
@@ -81,19 +81,20 @@
       register: result
       ignore_errors: true
 
-    - name: Share floating ip with a project
+    - name: Share floating ip with projects
       nutanix.ncp.ntnx_floating_ips_v2:
-        project_share_action: share
+        state: present
         ext_id: "{{ floating_ip_ext_id }}"
-        project_ext_id: "{{ project_ext_id }}"
+        shared_with_projects:
+          - "{{ project_ext_id }}"
       register: result
       ignore_errors: true
 
-    - name: Unshare floating ip from a project
+    - name: Unshare floating ip from all projects
       nutanix.ncp.ntnx_floating_ips_v2:
-        project_share_action: unshare
+        state: present
         ext_id: "{{ floating_ip_ext_id }}"
-        project_ext_id: "{{ project_ext_id }}"
+        shared_with_projects: []
       register: result
       ignore_errors: true
 
