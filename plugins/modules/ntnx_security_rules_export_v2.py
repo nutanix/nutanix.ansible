@@ -212,8 +212,6 @@ path:
   sample: "/tmp/network_security_policies_export.flw"
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
 import traceback  # noqa: E402
 import uuid  # noqa: E402
 import warnings  # noqa: E402
@@ -228,7 +226,9 @@ from ..module_utils.v4.flow.api_client import (  # noqa: E402
 from ..module_utils.v4.prism.tasks import wait_for_completion  # noqa: E402
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
     raise_api_exception,
+    save_downloaded_response,
     strip_internal_attributes,
 )
 
@@ -257,12 +257,7 @@ def get_module_spec():
 def download_export_file(module, network_security_policies, request_id, path, result):
     # When the user provides a path, download into its directory; otherwise let
     # the SDK use its default download directory (the current working directory).
-    if path:
-        dest_dir = os.path.dirname(os.path.abspath(path))
-        if not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-
-        network_security_policies.api_client.configuration.download_directory = dest_dir
+    prepare_sdk_download_directory(network_security_policies, path)
 
     headers = {
         "NTNX-Request-Id": request_id,
@@ -278,24 +273,14 @@ def download_export_file(module, network_security_policies, request_id, path, re
             msg="Api Exception raised while downloading network security policies export file",
         )
 
-    data = resp.data
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    if not downloaded_path:
-        module.fail_json(
-            msg="Failed to determine the downloaded export file path", **result
-        )
-
-    downloaded_path = str(downloaded_path)
-    # If a destination path was requested, move the downloaded file there;
-    # otherwise return the SDK default location as-is.
-    if path and os.path.abspath(downloaded_path) != os.path.abspath(path):
-        shutil.move(downloaded_path, path)
-        return path
-    return downloaded_path
+    return save_downloaded_response(
+        module,
+        network_security_policies,
+        resp.data,
+        dest=path,
+        result=result,
+        fail_msg="Failed to determine the downloaded export file path",
+    )
 
 
 def export_policies(module, network_security_policies, result):
