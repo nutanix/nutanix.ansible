@@ -15,7 +15,7 @@ short_description: Rename AHV host in Nutanix Prism Central
 version_added: "2.7.0"
 description:
   - Rename an AHV host that belongs to a cluster registered with Nutanix Prism Central.
-  - This module uses PC v4 APIs based SDKs.
+  - This module uses PC v4 APIs based SDKs
 notes:
   - >-
     This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
@@ -88,34 +88,34 @@ response:
   sample:
     {
         "cluster_ext_ids": [
-            "0006361b-6855-3644-7458-2268f8ffb2bd"
+            "000661bb-17eb-544a-145e-5254001255b1"
         ],
-        "completed_time": "2026-07-20T12:20:41.524581+00:00",
-        "created_time": "2026-07-20T12:19:47.167906+00:00",
+        "completed_time": "2026-12-13T07:48:30.308387+00:00",
+        "completion_details": null,
+        "created_time": "2026-12-13T07:48:18.850390+00:00",
         "entities_affected": [
             {
-                "ext_id": "af49a0bb-b3d7-41c0-b9c2-f4ca0e8763e9",
+                "ext_id": "ccca627c-65c2-4d86-bedc-18ef4e86cbdb",
+                "name": "ansible-capture-01",
                 "rel": "clustermgmt:config:host"
-            },
-            {
-                "ext_id": "0006361b-6855-3644-7458-2268f8ffb2bd",
-                "rel": "clustermgmt:config:cluster"
             }
         ],
         "error_messages": null,
-        "ext_id": "ZXJnb24=:0e040d14-5dcf-5302-8b48-d3c6cf115cd1",
+        "ext_id": "ZXJnb24=:96e484c9-3a4a-5b88-b128-17de92d33d05",
         "is_cancelable": false,
-        "last_updated_time": "2026-07-20T12:20:41.524581+00:00",
+        "last_updated_time": "2026-12-13T07:48:30.308386+00:00",
         "legacy_error_message": null,
+        "number_of_entities_affected": 1,
+        "number_of_subtasks": 0,
         "operation": "RenameAhvHost",
-        "operation_description": "Rename AHV Host",
+        "operation_description": "Rename AHV host ccca627c-65c2-4d86-bedc-18ef4e86cbdb",
         "owned_by": {
             "ext_id": "00000000-0000-0000-0000-000000000000",
             "name": "admin"
         },
         "parent_task": null,
         "progress_percentage": 100,
-        "started_time": "2026-07-20T12:19:47.185754+00:00",
+        "started_time": "2026-12-13T07:48:18.863789+00:00",
         "status": "SUCCEEDED",
         "sub_steps": null,
         "sub_tasks": null,
@@ -150,13 +150,13 @@ task_ext_id:
   description: The external ID of the task
   returned: always
   type: str
-  sample: "ZXJnb24=:0e040d14-5dcf-5302-8b48-d3c6cf115cd1"
+  sample: "ZXJnb24=:96e484c9-3a4a-5b88-b128-17de92d33d05"
 
 ext_id:
   description: The external ID of the host that was renamed
   returned: always
   type: str
-  sample: "af49a0bb-b3d7-41c0-b9c2-f4ca0e8763e9"
+  sample: "ccca627c-65c2-4d86-bedc-18ef4e86cbdb"
 """
 
 import traceback  # noqa: E402
@@ -206,11 +206,7 @@ def rename_ahv_host(module, result, api_instance):
 
     sg = SpecGenerator(module)
     default_spec = cluster_management_sdk.AhvHostRenameParams()
-    try:
-        spec, err = sg.generate_spec(obj=default_spec)
-    except Exception as e:
-        result["error"] = str(e)
-        module.fail_json(msg="Failed generating spec for renaming AHV host", **result)
+    spec, err = sg.generate_spec(obj=default_spec)
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating spec for renaming AHV host", **result)
