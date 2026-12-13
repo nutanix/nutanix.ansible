@@ -11,11 +11,11 @@ __metaclass__ = type
 DOCUMENTATION = r"""
 ---
 module: ntnx_nic_profiles_v2
-short_description: Create, Update, Delete, Share or Unshare NIC profiles in Nutanix Prism Central
+short_description: Create, Update, Delete NIC profiles in Nutanix Prism Central
 version_added: 2.7.0
 description:
   - This module allows you to create, update, and delete NIC profiles in Nutanix Prism Central.
-  - This module also allows you to share a NIC profile with a project or stop sharing it.
+  - Project sharing is managed via C(shared_with_projects).
   - Use ntnx_nic_profiles_association_v2 module to associate or disassociate host NICs.
   - This module uses PC v4 APIs based SDKs
 options:
@@ -23,9 +23,7 @@ options:
     description:
       - If C(state) is set to C(present) and C(ext_id) is not provided then the operation will create the NIC profile.
       - If C(state) is set to C(present) and C(ext_id) is provided then the operation will update the NIC profile.
-      - If C(state) is set to C(present) and C(project_reference) is provided along with C(ext_id) then the NIC profile is shared with the project.
       - If C(state) is set to C(absent) and C(ext_id) is provided then the operation will delete the NIC profile.
-      - If C(state) is set to C(absent) and C(project_reference) is provided along with C(ext_id) then the NIC profile is unshared from the project.
     type: str
     required: false
     choices:
@@ -40,8 +38,8 @@ options:
     required: false
   project_ext_id:
     description:
-      - External ID of the project.
-      - Required for create operation.
+      - External ID of the owning project.
+      - Supported on create only; updating C(project_ext_id) is not supported.
     type: str
     required: false
   name:
@@ -109,23 +107,21 @@ options:
         type: list
         elements: str
         required: false
-  project_reference:
+  shared_with_projects:
     description:
-      - Reference to the project that the NIC profile is shared with or unshared from.
-      - When provided together with C(ext_id), the NIC profile is shared (C(state=present)) or unshared (C(state=absent)) with the project.
-    type: dict
-    required: false
-    suboptions:
-      project_ext_id:
-        description:
-          - The External ID of the project that the NIC profile is shared or unshared with.
-        type: str
-        required: true
+      - List of project external IDs to share the NIC profile with.
+      - Projects not in the list will be unshared during update.
+      - During create operations, this parameter requires C(wait) to be C(true) (default). If C(wait) is set to C(false), this parameter will be ignored.
+    type: list
+    elements: str
 notes:
   - >-
     This module requires the following Nutanix IAM roles to be assigned to the user performing the operation.
   - >-
     B(Create a NIC profile) -
+    Required Roles: Account Owner, Administrator, Prism Admin, Super Admin
+  - >-
+    B(Update a NIC profile) -
     Required Roles: Account Owner, Administrator, Prism Admin, Super Admin
   - >-
     B(Delete a NIC profile) -
@@ -150,6 +146,10 @@ author:
 EXAMPLES = r"""
 - name: Create NIC profile
   nutanix.ncp.ntnx_nic_profiles_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: present
     name: "nic_profile_sriov"
     description: "SRIOV profile for host NICs"
@@ -161,6 +161,10 @@ EXAMPLES = r"""
 
 - name: Update NIC profile
   nutanix.ncp.ntnx_nic_profiles_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: present
     ext_id: "ad2c7c4e-4694-4c95-82f4-eadc761a4d17"
     name: "nic_profile_sriov_updated"
@@ -168,26 +172,38 @@ EXAMPLES = r"""
   register: result
   ignore_errors: true
 
-- name: Share NIC profile with a project
+- name: Share NIC profile with projects
   nutanix.ncp.ntnx_nic_profiles_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: present
     ext_id: "ad2c7c4e-4694-4c95-82f4-eadc761a4d17"
-    project_reference:
-      project_ext_id: "83083083-0000-0000-0000-000000000000"
+    shared_with_projects:
+      - "83083083-0000-0000-0000-000000000000"
+      - "11111111-1111-1111-1111-111111111111"
   register: result
   ignore_errors: true
 
-- name: Unshare NIC profile from a project
+- name: Unshare NIC profile from all projects
   nutanix.ncp.ntnx_nic_profiles_v2:
-    state: absent
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
     ext_id: "ad2c7c4e-4694-4c95-82f4-eadc761a4d17"
-    project_reference:
-      project_ext_id: "83083083-0000-0000-0000-000000000000"
+    shared_with_projects: []
   register: result
   ignore_errors: true
 
 - name: Delete NIC profile
   nutanix.ncp.ntnx_nic_profiles_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
     state: absent
     ext_id: "ad2c7c4e-4694-4c95-82f4-eadc761a4d17"
   register: result
@@ -197,10 +213,10 @@ EXAMPLES = r"""
 RETURN = r"""
 response:
   description:
-    - Response for creating, updating, deleting, sharing or unsharing NIC profiles.
+    - Response for creating, updating, or deleting NIC profiles.
     - If the operation is create or update and C(wait) is true, it will return the NIC profile details.
     - If the operation is create or update and C(wait) is false, it will return the task details.
-    - If the operation is delete, share or unshare, it will return the task details.
+    - If the operation is delete, it will return the task details.
   returned: always
   type: dict
   sample:
@@ -245,8 +261,8 @@ changed:
   type: bool
   sample: false
 skipped:
-  description: This indicates whether the operation was skipped
-  returned: always
+  description: This indicates whether the task was skipped
+  returned: when module is idempotent
   type: bool
   sample: false
 msg:
@@ -285,9 +301,11 @@ from ..module_utils.v4.prism.tasks import (  # noqa: E402
 )
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
+    get_task_ext_id_from_response,
     raise_api_exception,
+    raise_unsupported_update_fields,
+    reconcile_sharing,
     strip_internal_attributes,
-    validate_required_params,
 )
 
 SDK_IMP_ERROR = None
@@ -319,10 +337,6 @@ def get_module_spec():
         category_ids=dict(type="list", elements="str", required=False),
     )
 
-    project_reference_spec = dict(
-        project_ext_id=dict(type="str", required=True),
-    )
-
     module_args = dict(
         ext_id=dict(type="str", required=False),
         project_ext_id=dict(type="str", required=False),
@@ -341,12 +355,7 @@ def get_module_spec():
             obj=networking_sdk.Metadata,
             required=False,
         ),
-        project_reference=dict(
-            type="dict",
-            options=project_reference_spec,
-            obj=networking_sdk.ProjectReference,
-            required=False,
-        ),
+        shared_with_projects=dict(type="list", elements="str"),
     )
     return module_args
 
@@ -357,7 +366,81 @@ def check_for_idempotency(old_spec_dict, update_spec_dict):
     return old_spec_dict == update_spec_dict
 
 
+def _get_etag_for_sharing(module, nic_profile):
+    etag = get_etag(data=nic_profile)
+    if not etag:
+        module.fail_json(msg="Unable to fetch etag for NIC profile sharing operation")
+    return etag
+
+
+def _share_nic_profile_with_project(module, nic_profiles, ext_id, project_ext_id):
+    nic_profile = get_nic_profile(module, nic_profiles, ext_id)
+    etag = _get_etag_for_sharing(module, nic_profile)
+    try:
+        project_ref = networking_sdk.ProjectReference()
+        project_ref.project_ext_id = project_ext_id
+        resp = nic_profiles.share_nic_profile_by_id(
+            extId=ext_id, body=project_ref, if_match=etag
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while sharing NIC profile with project {0}".format(
+                project_ext_id
+            ),
+        )
+    task_ext_id = get_task_ext_id_from_response(resp)
+    wait_for_completion(module, task_ext_id)
+
+
+def _unshare_nic_profile_from_project(module, nic_profiles, ext_id, project_ext_id):
+    nic_profile = get_nic_profile(module, nic_profiles, ext_id)
+    etag = _get_etag_for_sharing(module, nic_profile)
+    try:
+        project_ref = networking_sdk.ProjectReference()
+        project_ref.project_ext_id = project_ext_id
+        resp = nic_profiles.unshare_nic_profile_by_id(
+            extId=ext_id, body=project_ref, if_match=etag
+        )
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while unsharing NIC profile from project {0}".format(
+                project_ext_id
+            ),
+        )
+    task_ext_id = get_task_ext_id_from_response(resp)
+    wait_for_completion(module, task_ext_id)
+
+
+def _reconcile_sharing(module, nic_profiles, ext_id, shared_with_projects):
+    """Drive the NIC profile's project sharing towards the desired state.
+
+    Delegates to the shared ``reconcile_sharing`` helper, which diffs once and
+    applies each share/unshare one by one; every call blocks on its task via
+    ``wait_for_completion``, so a single pass reaches the desired state.
+    """
+
+    def read_current(current_module, current_ext_id):
+        return get_nic_profile(current_module, nic_profiles, current_ext_id)
+
+    return reconcile_sharing(
+        module=module,
+        api_instance=nic_profiles,
+        ext_id=ext_id,
+        read_fn=read_current,
+        share_fn=_share_nic_profile_with_project,
+        unshare_fn=_unshare_nic_profile_from_project,
+        shared_with_projects=shared_with_projects,
+        resource_label="NIC profile",
+    )
+
+
 def create_nic_profile(module, nic_profiles, result):
+    shared_with_projects = module.params.pop("shared_with_projects", None)
+
     sg = SpecGenerator(module)
     default_spec = networking_sdk.NicProfile()
     spec, err = sg.generate_spec(obj=default_spec)
@@ -366,7 +449,13 @@ def create_nic_profile(module, nic_profiles, result):
         module.fail_json(msg="Failed generating create NIC profile Spec", **result)
 
     if module.check_mode:
-        result["response"] = strip_internal_attributes(spec.to_dict())
+        response = strip_internal_attributes(spec.to_dict())
+        # shared_with_projects is applied via a separate share API (not the create
+        # body), so it is popped before spec generation. Reflect the requested
+        # value here so check mode does not mislead about the resulting sharing.
+        if shared_with_projects is not None:
+            response["shared_with_projects"] = shared_with_projects
+        result["response"] = response
         return
 
     resp = None
@@ -390,6 +479,8 @@ def create_nic_profile(module, nic_profiles, result):
         )
         if ext_id:
             result["ext_id"] = ext_id
+            if shared_with_projects:
+                _reconcile_sharing(module, nic_profiles, ext_id, shared_with_projects)
             resp = get_nic_profile(module, nic_profiles, ext_id)
             result["response"] = strip_internal_attributes(resp.to_dict())
     result["changed"] = True
@@ -398,6 +489,8 @@ def create_nic_profile(module, nic_profiles, result):
 def update_nic_profile(module, nic_profiles, result):
     ext_id = module.params.get("ext_id")
     result["ext_id"] = ext_id
+    shared_with_projects = module.params.pop("shared_with_projects", None)
+
     current_spec = get_nic_profile(module, nic_profiles, ext_id)
     etag = get_etag(data=current_spec)
     if not etag:
@@ -411,34 +504,66 @@ def update_nic_profile(module, nic_profiles, result):
         result["error"] = err
         module.fail_json(msg="Failed generating update NIC profile Spec", **result)
 
+    raise_unsupported_update_fields(
+        module, current_spec, update_spec, ["project_ext_id"]
+    )
+
     if module.check_mode:
-        result["response"] = strip_internal_attributes(update_spec.to_dict())
+        response = strip_internal_attributes(update_spec.to_dict())
+        # shared_with_projects is reconciled via a separate share API, so it is
+        # popped before spec generation and update_spec still carries the current
+        # value. Reflect the requested value so check mode shows the intended
+        # sharing rather than the existing one.
+        if shared_with_projects is not None:
+            response["shared_with_projects"] = shared_with_projects
+        result["response"] = response
         return
 
-    if check_for_idempotency(current_spec.to_dict(), update_spec.to_dict()):
+    spec_changed = not check_for_idempotency(
+        current_spec.to_dict(), update_spec.to_dict()
+    )
+    sharing_changed = False
+    if shared_with_projects is not None:
+        sharing_changed = _reconcile_sharing(
+            module, nic_profiles, ext_id, shared_with_projects
+        )
+
+    if not spec_changed and not sharing_changed:
         result["skipped"] = True
         module.exit_json(msg="Nothing to change.", **result)
 
-    kwargs = {"if_match": etag}
-    resp = None
-    try:
-        resp = nic_profiles.update_nic_profile_by_id(
-            extId=ext_id, body=update_spec, **kwargs
-        )
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while updating NIC profile",
-        )
+    if spec_changed:
+        # Share/unshare updates the resource etag; refresh before the body update.
+        if sharing_changed:
+            etag = get_etag(data=get_nic_profile(module, nic_profiles, ext_id))
+            if not etag:
+                return module.fail_json(
+                    "Unable to fetch etag for updating NIC profile", **result
+                )
+        kwargs = {"if_match": etag}
+        resp = None
+        try:
+            resp = nic_profiles.update_nic_profile_by_id(
+                extId=ext_id, body=update_spec, **kwargs
+            )
+        except Exception as e:
+            raise_api_exception(
+                module=module,
+                exception=e,
+                msg="Api Exception raised while updating NIC profile",
+            )
 
-    task_ext_id = resp.data.ext_id
-    result["task_ext_id"] = task_ext_id
-    result["response"] = strip_internal_attributes(resp.data.to_dict())
-    if task_ext_id and module.params.get("wait"):
-        wait_for_completion(module, task_ext_id)
+        task_ext_id = resp.data.ext_id
+        result["task_ext_id"] = task_ext_id
+        result["response"] = strip_internal_attributes(resp.data.to_dict())
+        if task_ext_id and module.params.get("wait"):
+            wait_for_completion(module, task_ext_id)
+            resp = get_nic_profile(module, nic_profiles, ext_id)
+            result["response"] = strip_internal_attributes(resp.to_dict())
+    elif sharing_changed:
         resp = get_nic_profile(module, nic_profiles, ext_id)
         result["response"] = strip_internal_attributes(resp.to_dict())
+
     result["changed"] = True
 
 
@@ -458,102 +583,6 @@ def delete_nic_profile(module, nic_profiles, result):
             module=module,
             exception=e,
             msg="Api Exception raised while deleting NIC profile",
-        )
-
-    task_ext_id = resp.data.ext_id
-    result["task_ext_id"] = task_ext_id
-    result["response"] = strip_internal_attributes(resp.data.to_dict())
-    if task_ext_id and module.params.get("wait"):
-        task_status = wait_for_completion(module, task_ext_id)
-        result["response"] = strip_internal_attributes(task_status.to_dict())
-    result["changed"] = True
-
-
-def share_nic_profile(module, nic_profiles, result):
-    ext_id = module.params.get("ext_id")
-    result["ext_id"] = ext_id
-    validate_required_params(module, ["ext_id"])
-
-    sg = SpecGenerator(module)
-    spec, err = sg.generate_spec(
-        obj=networking_sdk.ProjectReference(),
-        attr=module.params.get("project_reference"),
-    )
-    if err:
-        result["error"] = err
-        module.fail_json(
-            msg="Failed generating spec for sharing NIC profile with project",
-            **result  # fmt: skip
-        )
-
-    if module.check_mode:
-        result["response"] = strip_internal_attributes(spec.to_dict())
-        return
-
-    current_spec = get_nic_profile(module, nic_profiles, ext_id)
-    etag = get_etag(data=current_spec)
-    if not etag:
-        return module.fail_json(
-            "Unable to fetch etag for sharing NIC profile", **result
-        )
-
-    kwargs = {"if_match": etag}
-    resp = None
-    try:
-        resp = nic_profiles.share_nic_profile_by_id(extId=ext_id, body=spec, **kwargs)
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while sharing NIC profile with project",
-        )
-
-    task_ext_id = resp.data.ext_id
-    result["task_ext_id"] = task_ext_id
-    result["response"] = strip_internal_attributes(resp.data.to_dict())
-    if task_ext_id and module.params.get("wait"):
-        task_status = wait_for_completion(module, task_ext_id)
-        result["response"] = strip_internal_attributes(task_status.to_dict())
-    result["changed"] = True
-
-
-def unshare_nic_profile(module, nic_profiles, result):
-    ext_id = module.params.get("ext_id")
-    result["ext_id"] = ext_id
-    validate_required_params(module, ["ext_id"])
-
-    sg = SpecGenerator(module)
-    spec, err = sg.generate_spec(
-        obj=networking_sdk.ProjectReference(),
-        attr=module.params.get("project_reference"),
-    )
-    if err:
-        result["error"] = err
-        module.fail_json(
-            msg="Failed generating spec for unsharing NIC profile from project",
-            **result  # fmt: skip
-        )
-
-    if module.check_mode:
-        result["response"] = strip_internal_attributes(spec.to_dict())
-        return
-
-    current_spec = get_nic_profile(module, nic_profiles, ext_id)
-    etag = get_etag(data=current_spec)
-    if not etag:
-        return module.fail_json(
-            "Unable to fetch etag for unsharing NIC profile", **result
-        )
-
-    kwargs = {"if_match": etag}
-    resp = None
-    try:
-        resp = nic_profiles.unshare_nic_profile_by_id(extId=ext_id, body=spec, **kwargs)
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while unsharing NIC profile from project",
         )
 
     task_ext_id = resp.data.ext_id
@@ -588,17 +617,12 @@ def run_module():
     nic_profiles = get_nic_profiles_api_instance(module)
 
     if state == "present":
-        if module.params.get("project_reference"):
-            share_nic_profile(module, nic_profiles, result)
-        elif module.params.get("ext_id"):
+        if module.params.get("ext_id"):
             update_nic_profile(module, nic_profiles, result)
         else:
             create_nic_profile(module, nic_profiles, result)
     else:
-        if module.params.get("project_reference"):
-            unshare_nic_profile(module, nic_profiles, result)
-        else:
-            delete_nic_profile(module, nic_profiles, result)
+        delete_nic_profile(module, nic_profiles, result)
     module.exit_json(**result)
 
 

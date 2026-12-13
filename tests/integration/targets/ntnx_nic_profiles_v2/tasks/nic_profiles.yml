@@ -55,6 +55,8 @@
       project_name: "test_project"
       category_ids:
         - "33333333-3333-3333-3333-333333333333"
+    shared_with_projects:
+      - "46288898-4628-4628-4628-462888984628"
   check_mode: true
   register: result
   ignore_errors: true
@@ -79,6 +81,7 @@
       - result.response.metadata.project_reference_id == "22222222-2222-2222-2222-222222222222"
       - result.response.metadata.project_name == "test_project"
       - result.response.metadata.category_ids == ["33333333-3333-3333-3333-333333333333"]
+      - result.response.shared_with_projects == ["46288898-4628-4628-4628-462888984628"]
     success_msg: "Spec for creating NIC profile using check mode is generated successfully"
     fail_msg: "Failed to generate spec for creating NIC profile using check mode"
 
@@ -455,151 +458,196 @@
     fail_msg: "Unable to list all NIC profiles with fetch_all"
 
 ########################################################################################
-# Share and Unshare NIC profile with a project
+# Tests for shared_with_projects
 ########################################################################################
 
-- name: Share NIC profile with a project using check mode
-  nutanix.ncp.ntnx_nic_profiles_v2:
+- name: Create projects for NIC profile sharing tests
+  nutanix.ncp.ntnx_project_v2:
     state: present
-    ext_id: "{{ todelete[0] }}"
-    project_reference:
-      project_ext_id: "83083083-0000-0000-0000-000000000000"
-  check_mode: true
-  register: result
+    name: "{{ random_name }}-ansible-nic-profile-project-{{ item }}"
+    project_id: "{{ random_name }}-ansible-nic-profile-project-id-{{ item }}"
+  register: create_nic_profile_share_projects_result
+  loop: "{{ range(1, 4) | list }}"
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
-- name: Share NIC profile with a project using check mode status
+- name: Status of projects creation for NIC profile sharing tests
   ansible.builtin.assert:
     that:
-      - result is defined
-      - result.changed == false
-      - result.failed == false
-      - result.response is defined
-      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
-    success_msg: "Spec for sharing NIC profile with a project using check mode is generated successfully"
-    fail_msg: "Failed to generate spec for sharing NIC profile with a project using check mode"
+      - item.changed == true
+      - item.failed == false
+      - item.response is defined
+      - item.ext_id is defined
+      - item.ext_id | length > 0
+      - item.response.state == "ACTIVE"
+    fail_msg: "Unable to create project for NIC profile sharing tests"
+    success_msg: "Project for NIC profile sharing tests created successfully"
+  loop: "{{ create_nic_profile_share_projects_result.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
-- name: Share NIC profile with missing ext_id
-  nutanix.ncp.ntnx_nic_profiles_v2:
-    state: present
-    project_reference:
-      project_ext_id: "83083083-0000-0000-0000-000000000000"
-  register: result
-  ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
-- name: Share NIC profile with missing ext_id status
-  ansible.builtin.assert:
-    that:
-      - result is defined
-      - result.changed == false
-      - result.failed == true
-    success_msg: "NIC profile is not shared when ext_id is missing"
-    fail_msg: "Failed negative test: sharing NIC profile with missing ext_id"
-
-- name: Fetch projects to find a shareable (non-default) project
-  nutanix.ncp.ntnx_projects_info_v2:
-  register: projects_info
-  ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: projects_info
-
-# A NIC profile cannot be shared with the project it is directly associated
-# with (the default project). Only pick a non-default project when one exists.
-- name: Set a shareable (non-default) project ext_id
+- name: Set project facts for NIC profile sharing tests
   ansible.builtin.set_fact:
-    project_ext_id: "{{ (projects_info.response | rejectattr('is_default', 'equalto', true) | list | first).ext_id }}"
-  when:
-    - projects_info.response is defined
-    - (projects_info.response | rejectattr('is_default', 'equalto', true) | list | length) > 0
+    nic_profile_share_project1:
+      uuid: "{{ create_nic_profile_share_projects_result.results[0].ext_id }}"
+    nic_profile_share_project2:
+      uuid: "{{ create_nic_profile_share_projects_result.results[1].ext_id }}"
+    nic_profile_share_project3:
+      uuid: "{{ create_nic_profile_share_projects_result.results[2].ext_id }}"
 
-- name: Share NIC profile with a project
+- name: Create NIC profile shared with two projects on create
   nutanix.ncp.ntnx_nic_profiles_v2:
     state: present
-    ext_id: "{{ todelete[0] }}"
-    project_reference:
-      project_ext_id: "{{ project_ext_id }}"
+    name: "{{ nic_profile_name }}_shared"
+    description: "NIC profile created for sharing tests"
+    capability_config:
+      capability_type: "SRIOV"
+    nic_family: "{{ nic_profile.first_nic_profile_family }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project1.uuid }}"
+      - "{{ nic_profile_share_project2.uuid }}"
   register: result
   ignore_errors: true
-  when: project_ext_id is defined
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
-- name: Share NIC profile with a project status
+- name: Status of create NIC profile with shared_with_projects
   ansible.builtin.assert:
     that:
-      - result is defined
+      - result.response is defined
       - result.changed == true
       - result.failed == false
-      - result.response is defined
-      - result.response.status == "SUCCEEDED"
-      - result.ext_id == todelete[0]
-    success_msg: "NIC profile is shared with the project successfully"
-    fail_msg: "Failed to share NIC profile with the project"
-  when: project_ext_id is defined
+      - result.ext_id is defined
+      - result.response.shared_with_projects is defined
+      - result.response.shared_with_projects | length == 2
+      - (result.response.shared_with_projects | sort) == ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid] | sort)
+    fail_msg: "Create NIC profile for sharing tests failed"
+    success_msg: "Created NIC profile for sharing tests"
 
-- name: Unshare NIC profile from a project using check mode
+- name: Set shared NIC profile ext_id
+  ansible.builtin.set_fact:
+    shared_nic_profile_ext_id: "{{ result.ext_id }}"
+    todelete: "{{ todelete + [result.ext_id] }}"
+
+- name: Update NIC profile sharing using check mode
   nutanix.ncp.ntnx_nic_profiles_v2:
-    state: absent
-    ext_id: "{{ todelete[0] }}"
-    project_reference:
-      project_ext_id: "83083083-0000-0000-0000-000000000000"
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project1.uuid }}"
+      - "{{ nic_profile_share_project2.uuid }}"
+      - "{{ nic_profile_share_project3.uuid }}"
   check_mode: true
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
-- name: Unshare NIC profile from a project using check mode status
+- name: Status of NIC profile sharing check mode
   ansible.builtin.assert:
     that:
-      - result is defined
       - result.changed == false
       - result.failed == false
       - result.response is defined
-      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
-    success_msg: "Spec for unsharing NIC profile from a project using check mode is generated successfully"
-    fail_msg: "Failed to generate spec for unsharing NIC profile from a project using check mode"
+      - result.response.shared_with_projects == [nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid]
+    fail_msg: "NIC profile sharing check mode failed"
+    success_msg: "NIC profile sharing check mode passed"
 
-- name: Unshare NIC profile from a project
+- name: Update NIC profile to share with all three projects
   nutanix.ncp.ntnx_nic_profiles_v2:
-    state: absent
-    ext_id: "{{ todelete[0] }}"
-    project_reference:
-      project_ext_id: "{{ project_ext_id }}"
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project1.uuid }}"
+      - "{{ nic_profile_share_project2.uuid }}"
+      - "{{ nic_profile_share_project3.uuid }}"
   register: result
   ignore_errors: true
-  when: project_ext_id is defined
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
-- name: Unshare NIC profile from a project status
+- name: Status of NIC profile share with all three projects
   ansible.builtin.assert:
     that:
-      - result is defined
+      - result.response is defined
       - result.changed == true
       - result.failed == false
+      - result.response.shared_with_projects is not none
+      - result.response.shared_with_projects | length == 3
+      - (result.response.shared_with_projects | sort) == ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid] | sort)
+    fail_msg: "NIC profile share with all three projects failed"
+    success_msg: "NIC profile shared with all three projects successfully"
+
+- name: Update NIC profile sharing with the same projects (idempotency)
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project1.uuid }}"
+      - "{{ nic_profile_share_project2.uuid }}"
+      - "{{ nic_profile_share_project3.uuid }}"
+  register: result
+  ignore_errors: true
+
+- name: Status of NIC profile sharing idempotency
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.skipped == true
+      - result.msg == "Nothing to change."
+    fail_msg: "NIC profile sharing idempotency failed"
+    success_msg: "NIC profile sharing idempotency passed"
+
+- name: Update NIC profile to reconcile shared projects to a subset
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project2.uuid }}"
+      - "{{ nic_profile_share_project3.uuid }}"
+  register: result
+  ignore_errors: true
+
+- name: Status of NIC profile reconcile shared projects to a subset
+  ansible.builtin.assert:
+    that:
       - result.response is defined
-      - result.response.status == "SUCCEEDED"
-      - result.ext_id == todelete[0]
-    success_msg: "NIC profile is unshared from the project successfully"
-    fail_msg: "Failed to unshare NIC profile from the project"
-  when: project_ext_id is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response.shared_with_projects is not none
+      - result.response.shared_with_projects | length == 2
+      - (result.response.shared_with_projects | sort) == ([nic_profile_share_project2.uuid, nic_profile_share_project3.uuid] | sort)
+      - nic_profile_share_project1.uuid not in result.response.shared_with_projects
+    fail_msg: "NIC profile reconcile shared projects to a subset failed"
+    success_msg: "NIC profile reconciled shared projects to a subset successfully"
+
+- name: Update NIC profile to unshare from all projects
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects: []
+  register: result
+  ignore_errors: true
+
+- name: Status of NIC profile unshare from all projects
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == true
+      - result.response.shared_with_projects is none or result.response.shared_with_projects | length == 0
+    fail_msg: "NIC profile unshare from all projects failed"
+    success_msg: "NIC profile unshare from all projects completed"
+
+- name: Verify update of project_ext_id is not supported
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    project_ext_id: "00000000-0000-0000-0000-000000000001"
+  register: result
+  ignore_errors: true
+
+- name: Verify update of project_ext_id is blocked status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+      - 'result.msg == "Update is not supported for the following field(s): project_ext_id"'
+    fail_msg: "Update of project_ext_id should have been blocked"
+    success_msg: "Update of project_ext_id is correctly blocked"
 
 ########################################################################################
 # Delete NIC profiles
@@ -648,6 +696,18 @@
     fail_msg: "Delete NIC profiles failed"
     success_msg: "Delete NIC profiles passed"
   loop: "{{ result.results }}"
+
+- name: Delete projects created for NIC profile sharing tests
+  nutanix.ncp.ntnx_project_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop:
+    - "{{ nic_profile_share_project1.uuid }}"
+    - "{{ nic_profile_share_project2.uuid }}"
+    - "{{ nic_profile_share_project3.uuid }}"
+  ignore_errors: true
+  when: nic_profile_share_project1 is defined
+
 # This is failing: raised a bug https://jira.nutanix.com/browse/ENG-876170 for network funtion (same issue)
 # - name: Delete NIC profiles with wrong ext_id
 #   nutanix.ncp.ntnx_nic_profiles_v2:
