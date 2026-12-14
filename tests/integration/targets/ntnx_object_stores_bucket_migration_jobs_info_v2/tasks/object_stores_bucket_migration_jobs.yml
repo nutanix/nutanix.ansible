@@ -1,0 +1,192 @@
+---
+- name: Start ntnx_object_stores_bucket_migration_jobs_info_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_object_stores_bucket_migration_jobs_info_v2 tests
+
+# ---------------------------------------------------------------------------
+# Negative: list jobs with missing required parent ids
+# ---------------------------------------------------------------------------
+- name: List bucket migration jobs with missing required params (should fail)
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+  register: missing_args
+  ignore_errors: true
+
+- name: Verify missing required params are rejected
+  ansible.builtin.assert:
+    that:
+      - missing_args.failed == true
+      - missing_args.changed == false
+      - "'bucket_migration_ext_id' in (missing_args.msg | default(''))"
+    fail_msg: Expected missing required params failure
+    success_msg: Module correctly rejected missing required params
+
+# ---------------------------------------------------------------------------
+# Locate a live object store and bucket migration to use as parents
+# ---------------------------------------------------------------------------
+- name: List object stores to locate a parent for bucket migration job tests
+  nutanix.ncp.ntnx_object_stores_info_v2:
+    fetch_all: true
+  register: object_stores
+  ignore_errors: true
+
+- name: Set object_store_ext_id when available
+  ansible.builtin.set_fact:
+    object_store_ext_id: "{{ (object_stores.response | default([]))[0].ext_id | default('') }}"
+    has_object_store: >-
+      {{ (object_stores.failed | default(true) == false)
+         and ((object_stores.response | default([])) | length > 0) }}
+
+- name: List bucket migrations to locate a parent for job tests
+  nutanix.ncp.ntnx_object_stores_bucket_migrations_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    fetch_all: true
+  register: bucket_migrations
+  ignore_errors: true
+  when: has_object_store | bool
+
+- name: Set bucket_migration_ext_id when available
+  ansible.builtin.set_fact:
+    bucket_migration_ext_id: "{{ (bucket_migrations.response | default([]))[0].ext_id | default('') }}"
+    has_bucket_migration: >-
+      {{ (bucket_migrations.failed | default(true) == false)
+         and ((bucket_migrations.response | default([])) | length > 0) }}
+  when: has_object_store | bool
+
+# ---------------------------------------------------------------------------
+# Info: list jobs for the bucket migration
+# ---------------------------------------------------------------------------
+- name: List all jobs for the bucket migration
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+  register: jobs_list
+  ignore_errors: true
+  when: has_bucket_migration | default(false) | bool
+
+- name: Verify bucket migration jobs list response
+  ansible.builtin.assert:
+    that:
+      - jobs_list.changed == false
+      - jobs_list.failed == false
+      - jobs_list.response is defined
+      - jobs_list.total_available_results is defined
+      - jobs_list.total_available_results >= 0
+    fail_msg: Listing bucket migration jobs failed
+    success_msg: Listed bucket migration jobs successfully
+  when: has_bucket_migration | default(false) | bool
+
+- name: List bucket migration jobs with limit
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+    limit: 1
+  register: jobs_limit
+  ignore_errors: true
+  when: has_bucket_migration | default(false) | bool
+
+- name: Verify bucket migration jobs list with limit
+  ansible.builtin.assert:
+    that:
+      - jobs_limit.changed == false
+      - jobs_limit.failed == false
+      - jobs_limit.response is defined
+      - (jobs_limit.response | length) <= 1
+    fail_msg: Listing bucket migration jobs with limit failed
+    success_msg: Listed bucket migration jobs with limit successfully
+  when: has_bucket_migration | default(false) | bool
+
+- name: List bucket migration jobs with filter
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+    filter: "failedObjectCount eq 0"
+  register: jobs_filter
+  ignore_errors: true
+  when: has_bucket_migration | default(false) | bool
+
+- name: Verify bucket migration jobs list with filter
+  ansible.builtin.assert:
+    that:
+      - jobs_filter.changed == false
+      - jobs_filter.failed == false
+      - jobs_filter.response is defined
+    fail_msg: Listing bucket migration jobs with filter failed
+    success_msg: Listed bucket migration jobs with filter successfully
+  when: has_bucket_migration | default(false) | bool
+
+- name: List bucket migration jobs with fetch_all
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+    fetch_all: true
+  register: jobs_fetch_all
+  ignore_errors: true
+  when: has_bucket_migration | default(false) | bool
+
+- name: Verify bucket migration jobs fetch_all
+  ansible.builtin.assert:
+    that:
+      - jobs_fetch_all.changed == false
+      - jobs_fetch_all.failed == false
+      - jobs_fetch_all.response is defined
+      - jobs_fetch_all.total_available_results is defined
+      - >-
+          (jobs_fetch_all.response | default([]) | length)
+          == (jobs_fetch_all.total_available_results | int)
+    fail_msg: Listing bucket migration jobs with fetch_all failed
+    success_msg: Listed bucket migration jobs with fetch_all successfully
+  when: has_bucket_migration | default(false) | bool
+
+# ---------------------------------------------------------------------------
+# Info: get a specific job by ext_id (when the migration has at least one job)
+# ---------------------------------------------------------------------------
+- name: Set first job ext_id when available
+  ansible.builtin.set_fact:
+    job_ext_id: "{{ (jobs_list.response | default([]))[0].ext_id | default('') }}"
+    has_job: >-
+      {{ (jobs_list.response | default([])) | length > 0 }}
+  when: has_bucket_migration | default(false) | bool
+
+- name: Get bucket migration job by ext_id
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+    ext_id: "{{ job_ext_id }}"
+  register: job_get
+  ignore_errors: true
+  when: has_job | default(false) | bool
+
+- name: Verify get bucket migration job by ext_id
+  ansible.builtin.assert:
+    that:
+      - job_get.changed == false
+      - job_get.failed == false
+      - job_get.response is defined
+      - job_get.ext_id == job_ext_id
+      - job_get.response.ext_id == job_ext_id
+    fail_msg: Get bucket migration job by ext_id failed
+    success_msg: Got bucket migration job by ext_id successfully
+  when: has_job | default(false) | bool
+
+# ---------------------------------------------------------------------------
+# Info negative: get with invalid ext_id
+# ---------------------------------------------------------------------------
+- name: Get bucket migration job with invalid ext_id
+  nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+    object_store_ext_id: "{{ object_store_ext_id }}"
+    bucket_migration_ext_id: "{{ bucket_migration_ext_id }}"
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: job_invalid
+  ignore_errors: true
+  when: has_bucket_migration | default(false) | bool
+
+- name: Verify invalid bucket migration job ext_id fails cleanly
+  ansible.builtin.assert:
+    that:
+      - job_invalid.failed == true
+      - job_invalid.changed == false
+      - (job_invalid.msg is defined) or (job_invalid.response is defined)
+    fail_msg: Invalid bucket migration job ext_id did not fail cleanly
+    success_msg: Invalid bucket migration job ext_id failed cleanly
+  when: has_bucket_migration | default(false) | bool
