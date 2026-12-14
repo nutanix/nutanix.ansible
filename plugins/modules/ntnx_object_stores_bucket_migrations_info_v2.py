@@ -26,7 +26,7 @@ notes:
     - >-
       B(Get a list of bucket migrations for an Object store) -
       Required Roles: Objects Admin, Objects Editor, Objects Viewer, Prism Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=object_storage_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=objects)"
 options:
     object_store_ext_id:
         description:
@@ -38,6 +38,16 @@ options:
             - The External ID of the bucket migration in the Object store.
             - If provided, fetches the specific bucket migration; otherwise lists
               bucket migrations.
+        type: str
+        required: false
+    expand:
+        description:
+            - A URL query parameter that allows clients to request related
+              resources when a resource that satisfies a particular request is
+              retrieved.
+            - Supported expand value is C(currentJob).
+            - Applies only when listing bucket migrations (when C(ext_id) is not
+              provided).
         type: str
         required: false
 extends_documentation_fragment:
@@ -98,6 +108,16 @@ EXAMPLES = r"""
     validate_certs: false
     object_store_ext_id: "cda893b8-2aee-34bf-817d-d2ee6026790b"
     fetch_all: true
+  register: result
+
+- name: List bucket migrations with expand
+  nutanix.ncp.ntnx_object_stores_bucket_migrations_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    object_store_ext_id: "cda893b8-2aee-34bf-817d-d2ee6026790b"
+    expand: "currentJob"
   register: result
 """
 
@@ -182,6 +202,7 @@ def get_module_spec():
     module_args = dict(
         object_store_ext_id=dict(type="str", required=True),
         ext_id=dict(type="str"),
+        expand=dict(type="str"),
     )
     return module_args
 
@@ -199,7 +220,7 @@ def get_bucket_migration_by_ext_id(module, bucket_migrations_api, result):
 def list_bucket_migrations(module, bucket_migrations_api, result):
     object_store_ext_id = module.params.get("object_store_ext_id")
     sg = SpecGenerator(module)
-    kwargs, err = sg.get_info_spec(attr=module.params)
+    kwargs, err = sg.get_info_spec(attr=module.params, extra_params=["expand"])
 
     if err:
         result["error"] = err
@@ -236,6 +257,7 @@ def run_module():
         supports_check_mode=False,
         mutually_exclusive=[
             ("ext_id", "filter"),
+            ("ext_id", "expand"),
         ],
     )
     remove_param_with_none_value(module.params)

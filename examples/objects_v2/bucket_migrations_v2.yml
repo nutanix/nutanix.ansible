@@ -8,7 +8,8 @@
 # 5. List bucket migrations with filter
 # 6. List bucket migrations with limit
 # 7. List all bucket migrations with fetch_all
-# 8. Delete the bucket migration
+# 8. List bucket migrations with expand
+# 9. Delete the bucket migration
 
 - name: Bucket migrations CRUD playbook. Create, update, read and delete a bucket migration.
   hosts: localhost
@@ -50,10 +51,6 @@
         ext_id: "{{ updated.ext_id }}"
       register: info
 
-    - name: Print bucket migration details
-      ansible.builtin.debug:
-        msg: "{{ info }}"
-
     - name: List all bucket migrations for the object store
       nutanix.ncp.ntnx_object_stores_bucket_migrations_info_v2:
         object_store_ext_id: "{{ object_store_ext_id }}"
@@ -76,6 +73,12 @@
         object_store_ext_id: "{{ object_store_ext_id }}"
         fetch_all: true
       register: list_fetch_all
+
+    - name: List bucket migrations with expand
+      nutanix.ncp.ntnx_object_stores_bucket_migrations_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        expand: "currentJob"
+      register: list_expand
 
     - name: Delete the bucket migration
       nutanix.ncp.ntnx_object_stores_bucket_migrations_v2:

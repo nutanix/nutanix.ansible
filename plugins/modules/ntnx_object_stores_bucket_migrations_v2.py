@@ -76,6 +76,27 @@ options:
             - Required for create operation.
         type: str
         required: false
+    bucket_migration_state:
+        description:
+            - The current state of the bucket migration.
+            - Mapped to the API C(state) field on create and update.
+            - This is separate from the module C(state) parameter
+              (C(present)/C(absent)).
+            - The state can be one of IDLE, QUEUED, RUNNING, and related
+              migration job states.
+        type: str
+        choices:
+            - IDLE
+            - QUEUED
+            - RUNNING
+            - PAUSED
+            - CANCELLED
+            - FAILED
+            - COMPLETED
+            - SUCCEEDED
+            - COMPLETED_WITH_ERRORS
+            - DEFAULT
+        required: false
     wait:
         description:
             - Wait for the task to complete.
@@ -118,6 +139,18 @@ EXAMPLES = r"""
     source_data_movement_target_ext_id: "00062664-c65f-f854-65af-7cc25581f458"
     source_bucket: "source-bucket-1"
     target_bucket: "target-bucket-1-updated"
+  register: result
+
+- name: Update a bucket migration state
+  nutanix.ncp.ntnx_object_stores_bucket_migrations_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    state: present
+    object_store_ext_id: "7e69f898-227f-4b37-bdd3-cccd5f46fc96"
+    ext_id: "8e36bec3-b4a4-427a-b54f-600604fd1e4c"
+    bucket_migration_state: PAUSED
   register: result
 
 - name: Delete a bucket migration
@@ -236,6 +269,20 @@ except ImportError:
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
 
 
+BUCKET_MIGRATION_STATE_CHOICES = [
+    "IDLE",
+    "QUEUED",
+    "RUNNING",
+    "PAUSED",
+    "CANCELLED",
+    "FAILED",
+    "COMPLETED",
+    "SUCCEEDED",
+    "COMPLETED_WITH_ERRORS",
+    "DEFAULT",
+]
+
+
 def get_module_spec():
     module_args = dict(
         state=dict(type="str", default="present", choices=["present", "absent"]),
@@ -244,6 +291,9 @@ def get_module_spec():
         source_data_movement_target_ext_id=dict(type="str"),
         source_bucket=dict(type="str"),
         target_bucket=dict(type="str"),
+        bucket_migration_state=dict(
+            type="str", choices=BUCKET_MIGRATION_STATE_CHOICES
+        ),
     )
     return module_args
 
@@ -251,10 +301,13 @@ def get_module_spec():
 def _params_without_state(module):
     """Ansible's ``state`` param collides with the SDK's ``BucketMigration.state``
     field (IDLE/QUEUED/RUNNING/...), so drop it before feeding params to the
-    SpecGenerator. The state param has already been dispatched by run_module()
-    at this point."""
+    SpecGenerator. Map ``bucket_migration_state`` onto SDK ``state`` when set.
+    The Ansible state param has already been dispatched by run_module()."""
     attr = deepcopy(module.params)
     attr.pop("state", None)
+    bucket_migration_state = attr.pop("bucket_migration_state", None)
+    if bucket_migration_state is not None:
+        attr["state"] = bucket_migration_state
     return attr
 
 
