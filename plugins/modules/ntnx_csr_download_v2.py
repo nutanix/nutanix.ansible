@@ -118,8 +118,6 @@ msg:
   sample: "Certificate Signing Request with ext_id: 7c6bc5f3-c18c-4702-4c2d-b769fd5f94b0 will be downloaded."
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
@@ -128,6 +126,10 @@ from ..module_utils.v4.clusters_mgmt.api_client import (  # noqa: E402
     get_certificate_manager_api_instance,
 )
 from ..module_utils.v4.clusters_mgmt.helpers import download_csr  # noqa: E402
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    save_downloaded_response,
+)
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -163,31 +165,16 @@ def download_csr_by_id(module, api_instance, result):
             )
         return
 
-    if dest:
-        dest_dir = os.path.dirname(os.path.abspath(dest))
-        if dest_dir and not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-        api_instance.api_client.configuration.download_directory = dest_dir
-
+    prepare_sdk_download_directory(api_instance, dest)
     resp = download_csr(module, api_instance, cluster_ext_id, csr_ext_id)
-
-    data = resp.data
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    if not downloaded_path:
-        module.fail_json(
-            msg="Failed to determine the downloaded Certificate Signing Request file path",
-            **result,
-        )
-
-    downloaded_path = str(downloaded_path)
-    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
-        shutil.move(downloaded_path, dest)
-        downloaded_path = dest
-
+    downloaded_path = save_downloaded_response(
+        module,
+        api_instance,
+        resp.data,
+        dest=dest,
+        result=result,
+        fail_msg="Failed to determine the downloaded Certificate Signing Request file path",
+    )
     result["response"] = {"path": downloaded_path}
 
 
