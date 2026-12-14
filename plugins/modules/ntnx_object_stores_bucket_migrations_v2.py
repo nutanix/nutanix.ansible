@@ -291,9 +291,7 @@ def get_module_spec():
         source_data_movement_target_ext_id=dict(type="str"),
         source_bucket=dict(type="str"),
         target_bucket=dict(type="str"),
-        bucket_migration_state=dict(
-            type="str", choices=BUCKET_MIGRATION_STATE_CHOICES
-        ),
+        bucket_migration_state=dict(type="str", choices=BUCKET_MIGRATION_STATE_CHOICES),
     )
     return module_args
 
