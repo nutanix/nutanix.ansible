@@ -9,7 +9,12 @@
 # 6. List bucket migrations with limit
 # 7. List all bucket migrations with fetch_all
 # 8. List bucket migrations with expand
-# 9. Delete the bucket migration
+# 9. Get a bucket migration job using ext_id
+# 10. List all jobs for the bucket migration
+# 11. List bucket migration jobs with filter
+# 12. List bucket migration jobs with limit
+# 13. List all bucket migration jobs with fetch_all
+# 14. Delete the bucket migration
 
 - name: Bucket migrations CRUD playbook. Create, update, read and delete a bucket migration.
   hosts: localhost
@@ -79,6 +84,40 @@
         object_store_ext_id: "{{ object_store_ext_id }}"
         expand: "currentJob"
       register: list_expand
+
+    - name: List all jobs for the bucket migration
+      nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        bucket_migration_ext_id: "{{ updated.ext_id }}"
+      register: jobs_list_all
+
+    - name: Get a bucket migration job using ext_id
+      nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        bucket_migration_ext_id: "{{ updated.ext_id }}"
+        ext_id: "{{ jobs_list_all.response[0].ext_id }}"
+      register: job_info
+
+    - name: List bucket migration jobs with filter
+      nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        bucket_migration_ext_id: "{{ updated.ext_id }}"
+        filter: "failedObjectCount eq 0"
+      register: jobs_list_filter
+
+    - name: List bucket migration jobs with limit
+      nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        bucket_migration_ext_id: "{{ updated.ext_id }}"
+        limit: 1
+      register: jobs_list_limit
+
+    - name: List all bucket migration jobs with fetch_all
+      nutanix.ncp.ntnx_object_stores_bucket_migration_jobs_info_v2:
+        object_store_ext_id: "{{ object_store_ext_id }}"
+        bucket_migration_ext_id: "{{ updated.ext_id }}"
+        fetch_all: true
+      register: jobs_list_fetch_all
 
     - name: Delete the bucket migration
       nutanix.ncp.ntnx_object_stores_bucket_migrations_v2:
