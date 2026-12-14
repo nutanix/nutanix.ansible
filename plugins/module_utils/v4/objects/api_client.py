@@ -147,3 +147,15 @@ def get_storage_backends_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_objects_py_client.StorageBackendsApi(api_client)
+
+
+def get_bucket_migrations_api_instance(module):
+    """
+    This method will return api instance for object store bucket migrations.
+    Args:
+        module (object): Ansible module object
+    return:
+        api_instance (object): BucketMigrationsApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_objects_py_client.BucketMigrationsApi(api_client)

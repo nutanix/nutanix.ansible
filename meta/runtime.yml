@@ -528,6 +528,8 @@ action_groups:
     - ntnx_object_stores_storage_backends_info_v2
     - ntnx_object_stores_data_movement_targets_info_v2
     - ntnx_object_stores_data_movement_targets_v2
+    - ntnx_object_stores_bucket_migrations_v2
+    - ntnx_object_stores_bucket_migrations_info_v2
     - ntnx_iscsi_clients_v2
     - ntnx_volume_groups_revert_v2
     - ntnx_consistency_rules_v2
