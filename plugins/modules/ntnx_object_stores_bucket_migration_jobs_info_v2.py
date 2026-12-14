@@ -26,7 +26,7 @@ notes:
     - >-
       B(Get a list of bucket migration jobs) -
       Required Roles: Objects Admin, Objects Editor, Objects Viewer, Prism Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=object_storage_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=objects)"
 options:
     object_store_ext_id:
         description:
