@@ -92,7 +92,7 @@ msg:
     description: Message returned when an error occurs or in check mode.
     returned: When there is an error or in check mode
     type: str
-    sample: "Failed to determine the downloaded SAML IdP SP metadata content"
+    sample: "Failed to determine the downloaded SAML IdP SP metadata file path"
 
 failed:
     description: This field indicates whether the task failed.
@@ -153,7 +153,7 @@ def download_saml_idp_sp_metadata(module, identity_providers_api, result):
         resp.data,
         dest=dest,
         result=result,
-        fail_msg="Failed to determine the downloaded SAML IdP SP metadata content",
+        fail_msg="Failed to determine the downloaded SAML IdP SP metadata file path",
         temp_prefix="saml_idp_sp_metadata_",
         temp_suffix=".xml",
     )
