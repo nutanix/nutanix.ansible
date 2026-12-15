@@ -38,14 +38,15 @@ options:
     template_ext_id:
         description:
             - The identifier of a Template.
-            - requited for all states.
+            - required for all states.
         type: str
         required: true
     version_id:
         description:
             - The identifier of a Template Version.
+            - Can be passed only when state is start.
         type: str
-        required: true
+        required: false
     version_name:
         description:
             - The user defined name of a Template Version.
@@ -86,7 +87,6 @@ EXAMPLES = r"""
 - name: cancel guest_os_update
   nutanix.ncp.ntnx_templates_guest_os_v2:
     template_ext_id: "{{ template1_ext_id }}"
-    version_id: "{{version1_ext_id}}"
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
@@ -96,7 +96,9 @@ EXAMPLES = r"""
 - name: finish guest_os_update
   nutanix.ncp.ntnx_templates_guest_os_v2:
     template_ext_id: "{{ template1_ext_id }}"
-    version_id: "{{version1_ext_id}}"
+    version_name: "{{ version1_name }}"
+    version_description: "{{ version1_description }}"
+    is_active_version: "{{ is_active_version }}"
     state: finish
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -207,6 +209,7 @@ from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
     strip_internal_attributes,
+    validate_required_params,
 )
 from ..module_utils.v4.vmm.api_client import (  # noqa: E402
     get_etag,
@@ -231,7 +234,7 @@ def get_module_spec():
     module_args = dict(
         state=dict(type="str", choices=["start", "cancel", "finish"], default="start"),
         template_ext_id=dict(type="str", required=True),
-        version_id=dict(type="str", required=True),
+        version_id=dict(type="str", required=False),
         version_name=dict(type="str"),
         version_description=dict(type="str"),
         is_active_version=dict(type="bool"),
@@ -291,6 +294,7 @@ def initiate_guest_os_update(module, result):
 
 
 def complete_guest_os_update(module, result):
+    validate_required_params(module, ["version_name", "version_description"])
     templates = get_templates_api_instance(module)
     ext_id = module.params.get("template_ext_id")
     result["template_ext_id"] = ext_id

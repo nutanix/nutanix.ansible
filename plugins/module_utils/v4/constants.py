@@ -98,6 +98,10 @@ class Tasks:
         INFRA_DOMAIN = "prism:config:infra-domain"
         SMTP_SERVER = "multidomain:config:smtp-server"
         DOMAIN_MANAGER_PROTECTION_PLAN = "prism:config:domain-manager-protection-plan"
+        REPLICATION_BANDWIDTH_POLICY = (
+            "dataprotection:config:replication-bandwidth-policy"
+        )
+        BUCKET_MIGRATION = "objects:config:bucket-migration"
 
     class CompletetionDetailsName:
         """Completion details name for the task entities affected"""
@@ -109,3 +113,4 @@ class Tasks:
         NETWORK_MAPPING = "networkMappingExtId"
         NOTIFICATION = "notificationExtId"
         PRESIGNED_URL = "presigned_url"
+        DATA_MOVER = "data_mover_ext_id"
