@@ -1,0 +1,408 @@
+---
+- name: Start testing external repositories modules
+  ansible.builtin.debug:
+    msg: Start testing external repositories modules
+
+- name: Generate random external repository name
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Generate external repository names
+  ansible.builtin.set_fact:
+    repo_name: "ansible-ext-repo-{{ random_name }}"
+
+- name: Set todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+###########################################################
+# CHECK MODE TESTS - CREATE
+###########################################################
+- name: Create external repository with check mode enabled
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    name: "ext-repo-check-mode"
+    location:
+      nfs:
+        export_name: "/export/check-mode"
+        addresses:
+          - address:
+              ipv4:
+                value: "10.1.1.10"
+            port: 2049
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify spec of external repository create using check mode
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == "ext-repo-check-mode"
+      - result.response.location.export_name == "/export/check-mode"
+      - result.response.location.addresses | length == 1
+      - result.response.location.addresses[0].port == 2049
+      - result.response.location.addresses[0].address.ipv4.value == "10.1.1.10"
+    fail_msg: "Create external repository with check mode enabled failed"
+    success_msg: "Create external repository with check mode enabled passed"
+
+###########################################################
+# CREATE OPERATIONS
+###########################################################
+- name: Create external repository
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    name: "{{ repo_name }}"
+    location:
+      nfs:
+        export_name: "/export/ansible"
+        addresses:
+          - address:
+              ipv4:
+                value: "10.44.76.100"
+            port: 2049
+  register: result
+  ignore_errors: true
+
+- name: Verify create external repository
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.ext_id is defined
+      - result.ext_id | length > 0
+      - result.task_ext_id is defined
+      - result.response.name == repo_name
+      - result.response.location.export_name == "/export/ansible"
+      - result.response.location.addresses | length == 1
+      - result.response.location.addresses[0].port == 2049
+      - result.response.location.addresses[0].address.ipv4.value == "10.44.76.100"
+    fail_msg: "Create external repository failed"
+    success_msg: "Create external repository passed"
+
+- name: Save external repository ext_id for subsequent tests
+  ansible.builtin.set_fact:
+    repo_ext_id: "{{ result.ext_id }}"
+
+- name: Adding external repository ext_id to delete list
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+
+###########################################################
+# CHECK MODE TESTS - UPDATE
+###########################################################
+- name: Update external repository using check mode
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    ext_id: "{{ repo_ext_id }}"
+    name: "ext-repo-update-check-mode"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify spec of external repository update using check mode
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.name == "ext-repo-update-check-mode"
+      - result.response.location.export_name == "/export/ansible"
+      - result.response.location.addresses[0].port == 2049
+    fail_msg: "Update external repository using check mode failed"
+    success_msg: "Update external repository using check mode passed"
+
+###########################################################
+# UPDATE OPERATIONS
+###########################################################
+# Only the repository name can be modified after creation; the location
+# (export name and NFS addresses) is immutable, so update changes name only.
+- name: Update external repository
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    ext_id: "{{ repo_ext_id }}"
+    name: "{{ repo_name }}-updated"
+  register: result
+  ignore_errors: true
+
+- name: Verify update external repository
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.response is defined
+      - result.task_ext_id is defined
+      - result.response.name == repo_name ~ "-updated"
+      - result.response.location.export_name == "/export/ansible"
+      - result.response.location.addresses[0].address.ipv4.value == "10.44.76.100"
+    fail_msg: "Update external repository failed"
+    success_msg: "Update external repository passed"
+
+###########################################################
+# IDEMPOTENCY TEST
+###########################################################
+- name: Check idempotency by updating with same values
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    ext_id: "{{ repo_ext_id }}"
+    name: "{{ repo_name }}-updated"
+  register: result
+  ignore_errors: true
+
+- name: Verify idempotency
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.skipped == true
+      - result.msg == "Nothing to change."
+    fail_msg: "Idempotency check failed"
+    success_msg: "Idempotency check passed"
+
+###########################################################
+# INFO OPERATIONS
+###########################################################
+- name: Get external repository by ext_id
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+    ext_id: "{{ repo_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Verify get external repository by ext_id
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.ext_id == repo_ext_id
+      - result.response.ext_id == repo_ext_id
+      - result.response.name == repo_name ~ "-updated"
+      - result.response.location.export_name == "/export/ansible"
+    fail_msg: "Get external repository by ext_id failed"
+    success_msg: "Get external repository by ext_id passed"
+
+- name: List all external repositories
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: Verify list all external repositories
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response | length >= 1
+      - result.total_available_results is defined
+      - result.total_available_results >= 1
+    fail_msg: "List all external repositories failed"
+    success_msg: "List all external repositories passed"
+
+- name: List external repositories with filter
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+    filter: "name eq '{{ repo_name }}-updated'"
+  register: result
+  ignore_errors: true
+
+- name: Verify list external repositories with filter
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response | length == 1
+      - result.response[0].name == repo_name ~ "-updated"
+    fail_msg: "List external repositories with filter failed"
+    success_msg: "List external repositories with filter passed"
+
+- name: List external repositories with limit
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: Verify list external repositories with limit
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response | length == 1
+    fail_msg: "List external repositories with limit failed"
+    success_msg: "List external repositories with limit passed"
+
+- name: List all external repositories with fetch_all
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+    fetch_all: true
+  register: fetch_all_result
+  ignore_errors: true
+
+- name: Verify list all external repositories with fetch_all
+  ansible.builtin.assert:
+    that:
+      - fetch_all_result.changed == false
+      - fetch_all_result.failed == false
+      - fetch_all_result.response is defined
+      - fetch_all_result.total_available_results is defined
+      - (fetch_all_result.response | default([]) | length) ==
+        (fetch_all_result.total_available_results | int)
+    fail_msg: "List all external repositories with fetch_all failed"
+    success_msg: "List all external repositories with fetch_all passed"
+
+###########################################################
+# CHECK MODE TESTS - DELETE
+###########################################################
+- name: Delete external repository with check mode
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: absent
+    ext_id: "{{ repo_ext_id }}"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify check mode delete
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg is defined
+      - result.ext_id == repo_ext_id
+      - result.msg == "External repository with ext_id:{{ repo_ext_id }} will be deleted."
+    fail_msg: "Check mode delete failed"
+    success_msg: "Check mode delete passed"
+
+###########################################################
+# NEGATIVE TESTS
+###########################################################
+- name: Create external repository without name and ext_id
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    location:
+      nfs:
+        export_name: "/export/negative"
+        addresses:
+          - address:
+              ipv4:
+                value: "10.1.1.30"
+            port: 2049
+  register: result
+  ignore_errors: true
+
+- name: Verify create without name fails
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - 'result.msg == "state is present but any of the following are missing: name, ext_id"'
+    fail_msg: "Create without name should fail"
+    success_msg: "Create without name failed as expected"
+
+- name: Create external repository without location
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    name: "ext-repo-no-location"
+  register: result
+  ignore_errors: true
+
+- name: Verify create without location fails
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - 'result.msg == "Missing required parameter(s): location"'
+    fail_msg: "Create without location should fail"
+    success_msg: "Create without location failed as expected"
+
+- name: Update external repository with wrong ext_id
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: present
+    ext_id: "11111111-1111-1111-1111-111111111111"
+    name: "ext-repo-wrong-ext-id"
+    location:
+      nfs:
+        export_name: "/export/negative"
+        addresses:
+          - address:
+              ipv4:
+                value: "10.1.1.30"
+            port: 2049
+  register: result
+  ignore_errors: true
+
+- name: Verify update with wrong ext_id fails
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - result.msg == "Api Exception raised while fetching external repository using ext_id"
+      - result.response is defined
+    fail_msg: "Update with wrong ext_id should fail"
+    success_msg: "Update with wrong ext_id failed as expected"
+
+- name: Get external repository with wrong ext_id
+  nutanix.ncp.ntnx_external_repositories_info_v2:
+    ext_id: "11111111-1111-1111-1111-111111111111"
+  register: result
+  ignore_errors: true
+
+- name: Verify get with wrong ext_id fails
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - result.msg == "Api Exception raised while fetching external repository using ext_id"
+      - result.response is defined
+    fail_msg: "Get with wrong ext_id should fail"
+    success_msg: "Get with wrong ext_id failed as expected"
+
+- name: Delete external repository with wrong ext_id
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: absent
+    ext_id: "11111111-1111-1111-1111-111111111111"
+  register: result
+  ignore_errors: true
+
+- name: Verify delete with wrong ext_id fails
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - result.msg == "Api Exception raised while fetching external repository using ext_id"
+      - result.response is defined
+    fail_msg: "Delete with wrong ext_id should fail"
+    success_msg: "Delete with wrong ext_id failed as expected"
+
+###########################################################
+# DELETE OPERATIONS
+###########################################################
+- name: Delete external repositories
+  nutanix.ncp.ntnx_external_repositories_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Verify delete external repositories
+  ansible.builtin.assert:
+    that:
+      - item.changed == true
+      - item.failed == false
+      - item.task_ext_id is defined
+      - item.ext_id == item.item
+      - item.response.status == "SUCCEEDED"
+    fail_msg: "Delete external repository failed"
+    success_msg: "Delete external repository passed"
+  loop: "{{ result.results }}"
+  when: result.results is defined
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+- name: Finished testing external repositories modules
+  ansible.builtin.debug:
+    msg: Finished testing external repositories modules

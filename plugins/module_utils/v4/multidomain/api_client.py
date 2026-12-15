@@ -119,3 +119,15 @@ def get_content_repositories_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_multidomain_py_client.ContentRepositoriesApi(api_client=api_client)
+
+
+def get_external_repositories_api_instance(module):
+    """
+    This method will return external repositories api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): ExternalRepositoriesApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_multidomain_py_client.ExternalRepositoriesApi(api_client=api_client)
