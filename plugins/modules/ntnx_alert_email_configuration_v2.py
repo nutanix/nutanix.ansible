@@ -163,9 +163,8 @@ EXAMPLES = r"""
 RETURN = r"""
 response:
     description:
-        - Response for updating alert email configuration.
-        - If C(wait) is false, the response will be the initial task details.
-        - If C(wait) is true, the response will be the email configuration details after the update operation.
+        - Alert email configuration after the update.
+        - The update API is synchronous, so the module always returns the refreshed configuration.
     type: dict
     returned: always
     sample:
@@ -274,7 +273,6 @@ from ..module_utils.v4.monitoring.api_client import (  # noqa: E402
 from ..module_utils.v4.monitoring.helpers import (  # noqa: E402
     get_alert_email_configuration,
 )
-from ..module_utils.v4.prism.tasks import wait_for_completion  # noqa: E402
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
@@ -403,7 +401,7 @@ def update_alert_email_configuration(module, result, api_instance):
 
     kwargs = {"if_match": etag_value}
     try:
-        resp = api_instance.update_alert_email_configuration(body=update_spec, **kwargs)
+        api_instance.update_alert_email_configuration(body=update_spec, **kwargs)
     except Exception as e:
         raise_api_exception(
             module=module,
@@ -411,13 +409,9 @@ def update_alert_email_configuration(module, result, api_instance):
             msg="Api Exception raised while updating alert email configuration",
         )
 
-    task_ext_id = resp.data.ext_id
-    result["task_ext_id"] = task_ext_id
-    result["response"] = strip_internal_attributes(resp.data.to_dict())
-    if task_ext_id and module.params.get("wait"):
-        wait_for_completion(module, task_ext_id)
-        fetched = get_alert_email_configuration(module, api_instance)
-        result["response"] = strip_internal_attributes(fetched.to_dict())
+    # Update is synchronous (API returns AppMessage list, not a task reference).
+    fetched = get_alert_email_configuration(module, api_instance)
+    result["response"] = strip_internal_attributes(fetched.to_dict())
     result["changed"] = True
 
 

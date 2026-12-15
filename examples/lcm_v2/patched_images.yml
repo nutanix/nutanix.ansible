@@ -64,24 +64,24 @@
       ignore_errors: true
 
     - name: Get patched image by ext_id
-      nutanix.ncp.ntnx_patched_imagess_info_v2:
+      nutanix.ncp.ntnx_patched_images_info_v2:
         ext_id: "{{ patched_image_ext_id }}"
       register: get_result
       ignore_errors: true
 
     - name: List all patched images
-      nutanix.ncp.ntnx_patched_imagess_info_v2:
+      nutanix.ncp.ntnx_patched_images_info_v2:
       register: list_result
       ignore_errors: true
 
     - name: List patched images with filter
-      nutanix.ncp.ntnx_patched_imagess_info_v2:
+      nutanix.ncp.ntnx_patched_images_info_v2:
         filter: "name eq '{{ patched_image_name }}'"
       register: filter_result
       ignore_errors: true
 
     - name: List patched images with limit
-      nutanix.ncp.ntnx_patched_imagess_info_v2:
+      nutanix.ncp.ntnx_patched_images_info_v2:
         limit: 1
       register: limit_result
       ignore_errors: true
