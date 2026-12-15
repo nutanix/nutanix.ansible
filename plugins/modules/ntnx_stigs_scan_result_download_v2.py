@@ -91,14 +91,16 @@ failed:
     sample: false
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.security.api_client import get_stigs_api_instance  # noqa: E402
 from ..module_utils.v4.security.helpers import download_stig_scan_result  # noqa: E402
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    save_downloaded_response,
+)
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -125,31 +127,16 @@ def download_stig_scan_result_file(module, stigs_api, result):
             result["msg"] = "STIG scan result file will be downloaded."
         return
 
-    if dest:
-        dest_dir = os.path.dirname(os.path.abspath(dest))
-        if not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-        stigs_api.api_client.configuration.download_directory = dest_dir
-
+    prepare_sdk_download_directory(stigs_api, dest)
     resp = download_stig_scan_result(module, stigs_api)
-
-    data = resp.data
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    if not downloaded_path:
-        module.fail_json(
-            msg="Failed to determine the downloaded STIG scan result file path",
-            **result,
-        )
-
-    downloaded_path = str(downloaded_path)
-    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
-        shutil.move(downloaded_path, dest)
-        downloaded_path = dest
-
+    downloaded_path = save_downloaded_response(
+        module,
+        stigs_api,
+        resp.data,
+        dest=dest,
+        result=result,
+        fail_msg="Failed to determine the downloaded STIG scan result file path",
+    )
     result["response"] = {"path": downloaded_path}
 
 
