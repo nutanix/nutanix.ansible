@@ -1,0 +1,102 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a registered domain
+# 2. Update the registered domain
+# 3. Refresh the API credentials of the registered domain
+# 4. Get the registered domain using ext_id
+# 5. List all registered domains
+# 6. List registered domains with filter
+# 7. List registered domains with limit
+# 8. List all registered domains with fetch_all
+# 9. Delete the registered domain
+
+- name: Registered domains playbook. Create, update, refresh credentials, read and delete the registered domain.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        domain_ext_id: "<domain_ext_id>"
+        location_ext_id: "<location_ext_id>"
+        registration_domain_ext_id: "<registration_domain_ext_id>"
+        tenant_ext_id: "<tenant_ext_id>"
+        api_key: "<api_key>"
+        key_id: "<key_id>"
+
+    - name: Create a registered domain
+      nutanix.ncp.ntnx_registered_domain_v2:
+        state: present
+        name: "registered_domain_ansible"
+        type: "PC"
+        domain_ext_id: "{{ domain_ext_id }}"
+        dns_name: "pc.example.com"
+        fqdn: "pc.example.com"
+        location_ext_id: "{{ location_ext_id }}"
+        credential_issuer: "https://nutanix-central.example.com/issuer"
+        tunnel:
+          provider: "IKAT"
+          endpoint: "https://tunnel.example.com/endpoint"
+        registration_config:
+          domain_ext_id: "{{ registration_domain_ext_id }}"
+          target_url: "https://nutanix-central.example.com"
+          tenant_ext_id: "{{ tenant_ext_id }}"
+          credentials:
+            api_key: "{{ api_key }}"
+            key_id: "{{ key_id }}"
+      register: created
+
+    - name: Update the registered domain
+      nutanix.ncp.ntnx_registered_domain_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: "registered_domain_ansible_updated"
+        type: "PC"
+        domain_ext_id: "{{ domain_ext_id }}"
+        dns_name: "pc-updated.example.com"
+      register: updated
+
+    - name: Refresh the API credentials of the registered domain
+      nutanix.ncp.ntnx_registered_domain_refresh_api_credentials_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: refreshed
+
+    - name: Get the registered domain using ext_id
+      nutanix.ncp.ntnx_registered_domains_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: Print registered domain details
+      ansible.builtin.debug:
+        msg: "{{ info }}"
+
+    - name: List all registered domains
+      nutanix.ncp.ntnx_registered_domains_info_v2:
+      register: list_all
+
+    - name: List registered domains with filter
+      nutanix.ncp.ntnx_registered_domains_info_v2:
+        filter: "name eq 'registered_domain_ansible_updated'"
+      register: list_filter
+
+    - name: List registered domains with limit
+      nutanix.ncp.ntnx_registered_domains_info_v2:
+        limit: 1
+      register: list_limit
+
+    - name: List all registered domains with fetch_all
+      nutanix.ncp.ntnx_registered_domains_info_v2:
+        fetch_all: true
+      register: list_fetch_all
+
+    - name: Delete the registered domain
+      nutanix.ncp.ntnx_registered_domain_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted

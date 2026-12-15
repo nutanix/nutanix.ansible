@@ -102,6 +102,7 @@ class Tasks:
             "dataprotection:config:replication-bandwidth-policy"
         )
         BUCKET_MIGRATION = "objects:config:bucket-migration"
+        REGISTERED_DOMAIN = "multidomain:config:registered-domain"
 
     class CompletetionDetailsName:
         """Completion details name for the task entities affected"""
