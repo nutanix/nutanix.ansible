@@ -106,8 +106,6 @@ failed:
     sample: false
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
@@ -115,6 +113,10 @@ from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.objects.api_client import get_objects_api_instance  # noqa: E402
 from ..module_utils.v4.objects.helpers import (  # noqa: E402
     get_object_store_certificate_authority,
+)
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    save_downloaded_response,
 )
 
 # Suppress the InsecureRequestWarning
@@ -136,33 +138,18 @@ def download_object_store_certificate_ca(module, object_stores_api, result):
     dest = module.params.get("dest")
     result["ext_id"] = ext_id
 
-    if dest:
-        dest_dir = os.path.dirname(os.path.abspath(dest))
-        if not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-        object_stores_api.api_client.configuration.download_directory = dest_dir
-
+    prepare_sdk_download_directory(object_stores_api, dest)
     resp = get_object_store_certificate_authority(
         module, object_stores_api, ext_id, object_store_ext_id
     )
-
-    data = resp.data
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    if not downloaded_path:
-        module.fail_json(
-            msg="Failed to determine the downloaded certificate authority file path",
-            **result,
-        )
-
-    downloaded_path = str(downloaded_path)
-    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
-        shutil.move(downloaded_path, dest)
-        downloaded_path = dest
-
+    downloaded_path = save_downloaded_response(
+        module,
+        object_stores_api,
+        resp.data,
+        dest=dest,
+        result=result,
+        fail_msg="Failed to determine the downloaded certificate authority file path",
+    )
     result["response"] = {"path": downloaded_path}
 
 

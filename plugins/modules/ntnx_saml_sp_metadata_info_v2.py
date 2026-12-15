@@ -93,7 +93,10 @@ from ..module_utils.v4.iam.api_client import (  # noqa: E402
     get_identity_provider_api_instance,
 )
 from ..module_utils.v4.iam.helpers import get_saml_sp_metadata  # noqa: E402
-from ..module_utils.v4.utils import save_bytes_to_file  # noqa: E402
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    save_downloaded_response,
+)
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -121,16 +124,19 @@ def get_saml_sp_metadata_info(module, identity_providers_api, result):
             result["msg"] = "SAML SP metadata will be downloaded."
         return
 
+    prepare_sdk_download_directory(identity_providers_api, dest)
     resp = get_saml_sp_metadata(module, identity_providers_api)
-    save_bytes_to_file(
+    downloaded_path = save_downloaded_response(
         module,
+        identity_providers_api,
         resp.data,
-        dest,
-        result,
+        dest=dest,
+        result=result,
         fail_msg="Failed to determine the downloaded SAML SP metadata content",
         temp_prefix="saml_sp_metadata_",
         temp_suffix=".xml",
     )
+    result["response"] = {"path": downloaded_path}
 
 
 def run_module():
