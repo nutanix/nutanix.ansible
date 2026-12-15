@@ -97,7 +97,7 @@ def get_route_table(module, api_instance, ext_id):
         api_instance (object): Route table API instance from SDK
         ext_id (str): route table external ID
     return:
-        subnet_info (object): route table info
+        route_table_info (object): route table info
     """
     try:
         return api_instance.get_route_table_by_id(extId=ext_id).data
@@ -519,4 +519,23 @@ def get_vpn_appliance_config(module, api_instance, vpn_connection_ext_id, ext_id
                     vpn_connection_ext_id, ext_id
                 )
             ),
+        )
+
+
+def get_flow_controller_config(module, api_instance):
+    """
+    This method will return the Flow Controller configuration singleton.
+    Args:
+        module: Ansible module
+        api_instance: FlowControllerConfigApi instance from ntnx_networking_py_client sdk
+    return:
+        info (object): Flow Controller configuration
+    """
+    try:
+        return api_instance.get_flow_controller_config().data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching Flow Controller config info",
         )

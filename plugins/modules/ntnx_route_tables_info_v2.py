@@ -136,6 +136,7 @@ from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.network.api_client import (  # noqa: E402
     get_route_tables_api_instance,
 )
+from ..module_utils.v4.network.helpers import get_route_table  # noqa: E402
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
     list_entities,
@@ -157,17 +158,9 @@ def get_module_spec():
 
 def get_route_table_using_ext_id(module, route_table_api_instance, result):
     ext_id = module.params.get("ext_id")
+    resp = get_route_table(module, route_table_api_instance, ext_id)
     result["ext_id"] = ext_id
-    try:
-        resp = route_table_api_instance.get_route_table_by_id(ext_id)
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while fetching route table info",
-        )
-
-    result["response"] = strip_internal_attributes(resp.to_dict()).get("data")
+    result["response"] = strip_internal_attributes(resp.to_dict())
 
 
 def get_route_tables(module, route_table_api_instance, result):

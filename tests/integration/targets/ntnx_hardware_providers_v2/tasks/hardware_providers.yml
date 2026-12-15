@@ -25,10 +25,13 @@
 #   15. Refresh connection (default configuration).
 #   16. Refresh connection with discover_nodes configuration.
 #   17. check_mode refresh -> no API call.
-#   18. Info: list discovered nodes / ip / mac / server-identity pools.
+#   18. Info: list discovered nodes / ip / mac / server-identity pools /
+#       pre-configured network settings / server models.
 #   19.  Negative: mutually exclusive endpoint types on create -> module error.
 #   20. check_mode delete -> no API call.
 #   21. Delete connection(s) created during the run (teardown).
+#   22. Negative: get pre-configured network settings with invalid ext_id -> error.
+#   23. Negative: get server model with invalid ext_id -> error.
 #
 # All tests are gated on a hardware provider being present on the cluster.
 # If none is discovered, connection lifecycle tests are skipped with a clear
@@ -548,9 +551,10 @@
             success_msg: "Refresh with discover_nodes completed"
 
         # ---------------------------------------------------------------
-        # 18. Info: list nodes / ip / mac / server-identity pools
+        # 18. Info: list nodes / ip / mac / server-identity pools /
+        #     pre-configured network settings / server models
         # ---------------------------------------------------------------
-        - name: List connection resources (nodes and pools)
+        - name: List connection resources (nodes, pools, network settings, models)
           ntnx_hardware_providers_info_v2:
             resource_type: "{{ item }}"
             hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
@@ -562,6 +566,8 @@
             - ip_pool
             - mac_pool
             - server_identity_pool
+            - pre_configured_network_settings
+            - server_model
 
         - name: List connection resources - assertions
           ansible.builtin.assert:
@@ -573,6 +579,46 @@
           loop: "{{ resources_result.results }}"
           loop_control:
             label: "{{ item.item }}"
+
+        # ---------------------------------------------------------------
+        # 22. Negative: get pre-configured network settings invalid ext_id
+        # ---------------------------------------------------------------
+        - name: Get pre-configured network settings with invalid ext_id
+          ntnx_hardware_providers_info_v2:
+            resource_type: pre_configured_network_settings
+            hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+            connection_ext_id: "{{ connection_ext_id }}"
+            ext_id: "00000000-0000-0000-0000-000000000000"
+          register: result
+          ignore_errors: true
+
+        - name: Get pre-configured network settings invalid ext_id - assertions
+          ansible.builtin.assert:
+            that:
+              - result.changed == false
+              - result.failed == true
+            fail_msg: "Getting pre-configured network settings with an invalid ext_id should fail"
+            success_msg: "Getting pre-configured network settings with an invalid ext_id failed as expected"
+
+        # ---------------------------------------------------------------
+        # 23. Negative: get server model invalid ext_id
+        # ---------------------------------------------------------------
+        - name: Get server model with invalid ext_id
+          ntnx_hardware_providers_info_v2:
+            resource_type: server_model
+            hardware_provider_ext_id: "{{ hardware_provider_ext_id }}"
+            connection_ext_id: "{{ connection_ext_id }}"
+            ext_id: "00000000-0000-0000-0000-000000000000"
+          register: result
+          ignore_errors: true
+
+        - name: Get server model invalid ext_id - assertions
+          ansible.builtin.assert:
+            that:
+              - result.changed == false
+              - result.failed == true
+            fail_msg: "Getting a server model with an invalid ext_id should fail"
+            success_msg: "Getting a server model with an invalid ext_id failed as expected"
 
 # ---------------------------------------------------------------------------
 # 20. check_mode delete + 21. teardown

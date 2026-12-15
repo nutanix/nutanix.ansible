@@ -1,0 +1,80 @@
+---
+- name: Start testing ntnx_create_foundation_central_log_v2
+  ansible.builtin.debug:
+    msg: Start testing ntnx_create_foundation_central_log_v2
+
+- name: Set time window variables for the log collection
+  ansible.builtin.set_fact:
+    log_start_time: "{{ '%Y-%m-%dT%H:%M:%S+00:00' | strftime((now(utc=true).timestamp() | int) - 86400) }}"
+    log_end_time: "{{ '%Y-%m-%dT%H:%M:%S+00:00' | strftime(now(utc=true).timestamp() | int) }}"
+
+- name: Create a Foundation Central log bundle with check mode enabled
+  nutanix.ncp.ntnx_create_foundation_central_log_v2:
+    start_time: "2027-01-01T00:00:00+00:00"
+    end_time: "2027-01-02T00:00:00+00:00"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Create a Foundation Central log bundle with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.start_time == "2027-01-01T00:00:00+00:00"
+      - result.response.end_time == "2027-01-02T00:00:00+00:00"
+    fail_msg: Create Foundation Central log bundle with check mode enabled failed
+    success_msg: Create Foundation Central log bundle with check mode enabled passed
+
+- name: Create a Foundation Central log bundle for a time window
+  nutanix.ncp.ntnx_create_foundation_central_log_v2:
+    start_time: "{{ log_start_time }}"
+    end_time: "{{ log_end_time }}"
+  register: result
+  ignore_errors: true
+
+- name: Create a Foundation Central log bundle status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.task_ext_id is defined
+      - result.response is defined
+      - result.response.status == "SUCCEEDED"
+    fail_msg: Create Foundation Central log bundle failed
+    success_msg: Create Foundation Central log bundle passed
+
+- name: Create a Foundation Central log bundle without waiting for the task
+  nutanix.ncp.ntnx_create_foundation_central_log_v2:
+    start_time: "{{ log_start_time }}"
+    end_time: "{{ log_end_time }}"
+    wait: false
+  register: result
+  ignore_errors: true
+
+- name: Create a Foundation Central log bundle without waiting status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.task_ext_id is defined
+      - result.response is defined
+    fail_msg: Create Foundation Central log bundle without waiting failed
+    success_msg: Create Foundation Central log bundle without waiting passed
+
+- name: Create a Foundation Central log bundle with an invalid state value
+  nutanix.ncp.ntnx_create_foundation_central_log_v2:
+    state: absent
+    start_time: "{{ log_start_time }}"
+    end_time: "{{ log_end_time }}"
+  register: result
+  ignore_errors: true
+
+- name: Create a Foundation Central log bundle with an invalid state value status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Negative test for invalid state value failed
+    success_msg: Negative test for invalid state value passed
