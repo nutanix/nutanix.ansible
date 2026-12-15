@@ -167,7 +167,6 @@
     fail_msg: " Unable to create floating ip with external subnet uuid "
     success_msg: " Floating ip with external subnet uuid created successfully "
 
-
 ########################################################################
 
 - name: List all floating IPs with fetch_all
@@ -290,11 +289,6 @@
 - name: Set floating IP share API availability flag
   ansible.builtin.set_fact:
     fip_share_api_available: "{{ not (fip_share_probe_result.failed | default(false) and (fip_share_probe_result.status | default(0)) == 404) }}"
-
-- name: Debug floating IP share API availability
-  ansible.builtin.debug:
-    msg: "Floating IP share/unshare API not available on this PC (404 on networking v4.4) - skipping share scenarios"
-  when: not (fip_share_api_available | bool)
 
 - name: Status of floating IP share with two projects
   ansible.builtin.assert:
@@ -485,6 +479,22 @@
     - "{{ fip_share_project2.uuid }}"
     - "{{ fip_share_project3.uuid }}"
   ignore_errors: true
+  register: delete_project_result
+  when: fip_share_project1 is defined and fip_share_project2 is defined and fip_share_project3 is defined
+
+- name: Status of project deletion for tests
+  ansible.builtin.assert:
+    that:
+      - item.changed == true
+      - item.failed == false
+      - item.ext_id == item.item
+      - item.task_ext_id is defined
+      - item.response.status == "SUCCEEDED"
+    fail_msg: "Unable to delete project created for tests"
+    success_msg: "Project created for tests deleted successfully"
+  loop: "{{ delete_project_result.results }}"
+  loop_control:
+    label: "{{ item.item }}"
   when: fip_share_project1 is defined and fip_share_project2 is defined and fip_share_project3 is defined
 
 ##############################################################
