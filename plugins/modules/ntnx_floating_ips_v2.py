@@ -619,9 +619,7 @@ def update_floating_ip(module, result):
         resp = None
         floating_ips = get_floating_ip_api_instance(module)
         try:
-            resp = floating_ips.update_floating_ip_by_id(
-                extId=ext_id, body=update_spec
-            )
+            resp = floating_ips.update_floating_ip_by_id(extId=ext_id, body=update_spec)
         except Exception as e:
             raise_api_exception(
                 module=module,
