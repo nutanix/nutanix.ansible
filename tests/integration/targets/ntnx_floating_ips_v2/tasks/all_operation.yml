@@ -310,7 +310,8 @@
   nutanix.ncp.ntnx_floating_ips_v2:
     state: absent
     ext_id: "{{ shared_fip_ext_id }}"
-  ignore_errors: true
+  register: delete_probe_fip_result
+  failed_when: false
   when: fip_share_api_available | bool
 
 - name: Create floating IP shared with two projects on create
