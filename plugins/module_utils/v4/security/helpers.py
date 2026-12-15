@@ -125,3 +125,23 @@ def get_advanced_config_by_security_profile_ext_id(
             exception=e,
             msg="Api Exception raised while fetching advanced config using security profile external ID",
         )
+
+
+def download_stig_scan_result(module, api_instance):
+    """
+    This method will download the generated STIG scan result file.
+    Args:
+        module: Ansible module
+        api_instance: STIGsApi instance from ntnx_security_py_client sdk
+    return:
+        download_response (object): DownloadStigScanResultApiResponse instance
+            whose C(data) holds the local path of the downloaded file.
+    """
+    try:
+        return api_instance.download_stig_scan_result()
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while downloading STIG scan result file",
+        )

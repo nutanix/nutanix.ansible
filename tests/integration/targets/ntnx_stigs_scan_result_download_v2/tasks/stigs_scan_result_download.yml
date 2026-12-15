@@ -1,0 +1,89 @@
+---
+- name: Start ntnx_stigs_scan_result_download_v2 tests
+  ansible.builtin.debug:
+    msg: "Starting ntnx_stigs_scan_result_download_v2 tests"
+
+- name: Set variables
+  ansible.builtin.set_fact:
+    dest_path: "/tmp/stig_scan_result_{{ 999999 | random }}.zip"
+
+###########################################################################
+
+- name: Download STIG scan result file with check mode enabled
+  nutanix.ncp.ntnx_stigs_scan_result_download_v2:
+    dest: "/tmp/stig_scan_result_check_mode.zip"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Download STIG scan result file with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.path == "/tmp/stig_scan_result_check_mode.zip"
+      - result.msg == "STIG scan result file will be downloaded to destination path:/tmp/stig_scan_result_check_mode.zip"
+    fail_msg: "Download STIG scan result file with check mode enabled failed"
+    success_msg: "Download STIG scan result file with check mode enabled passed"
+
+###########################################################################
+
+- name: Download STIG scan result file to the default download location
+  nutanix.ncp.ntnx_stigs_scan_result_download_v2:
+  register: result
+  ignore_errors: true
+
+- name: Check that the STIG scan result file was downloaded to the default location
+  ansible.builtin.stat:
+    path: "{{ result.response.path }}"
+  register: default_download_stat
+  when: result.response.path is defined
+
+- name: Verify STIG scan result file download to default location
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.path is defined
+      - default_download_stat.stat.exists == true
+      - default_download_stat.stat.size > 0
+    fail_msg: "Download STIG scan result file to the default location failed"
+    success_msg: "Download STIG scan result file to the default location passed"
+
+- name: Remove the downloaded STIG scan result file from the default location
+  ansible.builtin.file:
+    path: "{{ result.response.path }}"
+    state: absent
+  when: result.response.path is defined
+
+###########################################################################
+
+- name: Download STIG scan result file to a specific destination path
+  nutanix.ncp.ntnx_stigs_scan_result_download_v2:
+    dest: "{{ dest_path }}"
+  register: result
+  ignore_errors: true
+
+- name: Check that the STIG scan result file was downloaded to the destination path
+  ansible.builtin.stat:
+    path: "{{ dest_path }}"
+  register: dest_download_stat
+
+- name: Verify STIG scan result file download to destination path
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.path == dest_path
+      - dest_download_stat.stat.exists == true
+      - dest_download_stat.stat.size > 0
+    fail_msg: "Download STIG scan result file to a specific destination path failed"
+    success_msg: "Download STIG scan result file to a specific destination path passed"
+
+- name: Remove the downloaded STIG scan result file from the destination path
+  ansible.builtin.file:
+    path: "{{ dest_path }}"
+    state: absent
