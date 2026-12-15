@@ -66,3 +66,24 @@ def get_content_repository(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching content repository using ext_id",
         )
+
+
+def get_local_domain(module, api_instance):
+    """
+    Get the local domain registered with Nutanix Central.
+
+    The local domain is a singleton resource, so no external ID is required.
+    Args:
+        module: Ansible module
+        api_instance (object): LocalDomainApi instance
+    Returns:
+        local_domain (object): LocalDomain data object
+    """
+    try:
+        return api_instance.get_local_domain().data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching local domain",
+        )

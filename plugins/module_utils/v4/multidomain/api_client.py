@@ -119,3 +119,15 @@ def get_content_repositories_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_multidomain_py_client.ContentRepositoriesApi(api_client=api_client)
+
+
+def get_local_domain_api_instance(module):
+    """
+    This method will return local domain api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): LocalDomainApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_multidomain_py_client.LocalDomainApi(api_client=api_client)

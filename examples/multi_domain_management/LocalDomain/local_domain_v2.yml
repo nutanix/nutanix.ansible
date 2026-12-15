@@ -1,0 +1,50 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Register the local domain with Nutanix Central
+# 2. Get the local domain registered with Nutanix Central
+# 3. Unregister the local domain from Nutanix Central
+
+- name: Local domain playbook. Register, read and unregister the local domain.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        domain_ext_id: "<domain_ext_id>"
+        identity_provider_ext_id: "<identity_provider_ext_id>"
+        target_url: "<target_url>"
+        tenant_ext_id: "<tenant_ext_id>"
+        api_key: "<api_key>"
+        key_id: "<key_id>"
+
+    - name: Register the local domain with Nutanix Central
+      nutanix.ncp.ntnx_local_domain_v2:
+        state: present
+        domain_ext_id: "{{ domain_ext_id }}"
+        identity_provider_ext_id: "{{ identity_provider_ext_id }}"
+        target_url: "{{ target_url }}"
+        tenant_ext_id: "{{ tenant_ext_id }}"
+        credentials:
+          api_key: "{{ api_key }}"
+          key_id: "{{ key_id }}"
+      register: registered
+
+    - name: Get the local domain registered with Nutanix Central
+      nutanix.ncp.ntnx_local_domain_info_v2:
+      register: info
+
+    - name: Print the local domain details
+      ansible.builtin.debug:
+        msg: "{{ info }}"
+
+    - name: Unregister the local domain from Nutanix Central
+      nutanix.ncp.ntnx_local_domain_v2:
+        state: absent
+      register: unregistered
