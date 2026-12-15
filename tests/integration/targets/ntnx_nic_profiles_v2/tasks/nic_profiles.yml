@@ -395,6 +395,9 @@
 
 ########################################################################################
 # Tests for shared_with_projects
+#
+# NIC profile share/unshare is networking v4.5+. PCs that only negotiate
+# v4.4 return 404 for /$actions/share — probe once and skip when unavailable.
 ########################################################################################
 
 - name: Create projects for NIC profile sharing tests
@@ -430,10 +433,82 @@
     nic_profile_share_project3:
       uuid: "{{ create_nic_profile_share_projects_result.results[2].ext_id }}"
 
-- name: Create NIC profile shared with two projects on create
+#################################################################
+# Create a dedicated NIC profile, then probe share API availability
+#################################################################
+- name: Create NIC profile for sharing tests
   nutanix.ncp.ntnx_nic_profiles_v2:
     state: present
     name: "{{ nic_profile_name }}_shared"
+    description: "NIC profile created for sharing tests"
+    capability_config:
+      capability_type: "SRIOV"
+    nic_family: "{{ nic_profile.first_nic_profile_family }}"
+  register: result
+  ignore_errors: true
+
+- name: Status of create NIC profile for sharing tests
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+    fail_msg: "Create NIC profile for sharing tests failed"
+    success_msg: "Created NIC profile for sharing tests"
+
+- name: Set shared NIC profile ext_id
+  ansible.builtin.set_fact:
+    shared_nic_profile_ext_id: "{{ result.ext_id }}"
+
+- name: Probe NIC profile share API (share with two projects)
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+    shared_with_projects:
+      - "{{ nic_profile_share_project1.uuid }}"
+      - "{{ nic_profile_share_project2.uuid }}"
+  register: nic_profile_share_probe_result
+  ignore_errors: true
+
+- name: Set NIC profile share API availability flag
+  ansible.builtin.set_fact:
+    nic_profile_share_api_available: "{{ not (nic_profile_share_probe_result.failed | default(false) and (nic_profile_share_probe_result.status | default(0)) == 404) }}"
+
+- name: Status of NIC profile share with two projects
+  ansible.builtin.assert:
+    that:
+      - nic_profile_share_probe_result.response is defined
+      - nic_profile_share_probe_result.changed == true
+      - nic_profile_share_probe_result.failed == false
+      - nic_profile_share_probe_result.response.shared_with_projects is defined
+      - nic_profile_share_probe_result.response.shared_with_projects | length == 2
+      - (nic_profile_share_probe_result.response.shared_with_projects | sort) ==
+        ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid] | sort)
+    fail_msg: "NIC profile share with two projects failed"
+    success_msg: "NIC profile shared with two projects successfully"
+  when: nic_profile_share_api_available | bool
+
+- name: Track probe NIC profile for cleanup when share API unavailable
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [shared_nic_profile_ext_id] }}"
+  when: not (nic_profile_share_api_available | bool)
+
+#################################################################
+# Scenario: create with shared_with_projects (when share API is available)
+#################################################################
+- name: Delete probe NIC profile before create-with-shares scenario
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: absent
+    ext_id: "{{ shared_nic_profile_ext_id }}"
+  register: delete_probe_nic_profile_result
+  failed_when: false
+  when: nic_profile_share_api_available | bool
+
+- name: Create NIC profile shared with two projects on create
+  nutanix.ncp.ntnx_nic_profiles_v2:
+    state: present
+    name: "{{ nic_profile_name }}_shared_create"
     description: "NIC profile created for sharing tests"
     capability_config:
       capability_type: "SRIOV"
@@ -443,6 +518,7 @@
       - "{{ nic_profile_share_project2.uuid }}"
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of create NIC profile with shared_with_projects
   ansible.builtin.assert:
@@ -456,11 +532,13 @@
       - (result.response.shared_with_projects | sort) == ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid] | sort)
     fail_msg: "Create NIC profile for sharing tests failed"
     success_msg: "Created NIC profile for sharing tests"
+  when: nic_profile_share_api_available | bool
 
-- name: Set shared NIC profile ext_id
+- name: Update shared NIC profile ext_id after create-with-shares
   ansible.builtin.set_fact:
     shared_nic_profile_ext_id: "{{ result.ext_id }}"
     todelete: "{{ todelete + [result.ext_id] }}"
+  when: nic_profile_share_api_available | bool and result.ext_id is defined
 
 - name: Update NIC profile sharing using check mode
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -473,6 +551,7 @@
   check_mode: true
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of NIC profile sharing check mode
   ansible.builtin.assert:
@@ -483,6 +562,7 @@
       - result.response.shared_with_projects == [nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid]
     fail_msg: "NIC profile sharing check mode failed"
     success_msg: "NIC profile sharing check mode passed"
+  when: nic_profile_share_api_available | bool
 
 - name: Update NIC profile to share with all three projects
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -494,6 +574,7 @@
       - "{{ nic_profile_share_project3.uuid }}"
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of NIC profile share with all three projects
   ansible.builtin.assert:
@@ -507,6 +588,7 @@
         ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid] | sort)
     fail_msg: "NIC profile share with all three projects failed"
     success_msg: "NIC profile shared with all three projects successfully"
+  when: nic_profile_share_api_available | bool
 
 - name: Update NIC profile sharing with the same projects (idempotency)
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -518,6 +600,7 @@
       - "{{ nic_profile_share_project3.uuid }}"
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of NIC profile sharing idempotency
   ansible.builtin.assert:
@@ -528,6 +611,7 @@
       - result.msg == "Nothing to change."
     fail_msg: "NIC profile sharing idempotency failed"
     success_msg: "NIC profile sharing idempotency passed"
+  when: nic_profile_share_api_available | bool
 
 - name: Update NIC profile to reconcile shared projects to a subset
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -538,6 +622,7 @@
       - "{{ nic_profile_share_project3.uuid }}"
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of NIC profile reconcile shared projects to a subset
   ansible.builtin.assert:
@@ -551,6 +636,7 @@
       - nic_profile_share_project1.uuid not in result.response.shared_with_projects
     fail_msg: "NIC profile reconcile shared projects to a subset failed"
     success_msg: "NIC profile reconciled shared projects to a subset successfully"
+  when: nic_profile_share_api_available | bool
 
 - name: Update NIC profile to unshare from all projects
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -559,6 +645,7 @@
     shared_with_projects: []
   register: result
   ignore_errors: true
+  when: nic_profile_share_api_available | bool
 
 - name: Status of NIC profile unshare from all projects
   ansible.builtin.assert:
@@ -568,6 +655,7 @@
       - result.response.shared_with_projects is none or result.response.shared_with_projects | length == 0
     fail_msg: "NIC profile unshare from all projects failed"
     success_msg: "NIC profile unshare from all projects completed"
+  when: nic_profile_share_api_available | bool
 
 - name: Verify update of project_ext_id is not supported
   nutanix.ncp.ntnx_nic_profiles_v2:
@@ -576,6 +664,7 @@
     project_ext_id: "00000000-0000-0000-0000-000000000001"
   register: result
   ignore_errors: true
+  when: shared_nic_profile_ext_id is defined
 
 - name: Verify update of project_ext_id is blocked status
   ansible.builtin.assert:
@@ -585,6 +674,7 @@
       - 'result.msg == "Update is not supported for the following field(s): project_ext_id"'
     fail_msg: "Update of project_ext_id should have been blocked"
     success_msg: "Update of project_ext_id is correctly blocked"
+  when: shared_nic_profile_ext_id is defined
 
 ########################################################################################
 # Delete NIC profiles
