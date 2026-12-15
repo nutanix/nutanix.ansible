@@ -473,7 +473,8 @@
 
 - name: Set NIC profile share API availability flag
   ansible.builtin.set_fact:
-    nic_profile_share_api_available: "{{ not (nic_profile_share_probe_result.failed | default(false) and (nic_profile_share_probe_result.status | default(0)) == 404) }}"
+    nic_profile_share_api_available:
+      "{{ not (nic_profile_share_probe_result.failed | default(false) and (nic_profile_share_probe_result.status | default(0)) == 404) }}"
 
 - name: Status of NIC profile share with two projects
   ansible.builtin.assert:
