@@ -61,10 +61,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Generate spec for creating NIC profile using check mode status
   ansible.builtin.assert:
     that:
@@ -95,10 +91,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Create first NIC profile status
   ansible.builtin.assert:
     that:
@@ -127,10 +119,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Create second NIC profile status
   ansible.builtin.assert:
     that:
@@ -157,10 +145,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Create NIC profile with missing name status
   ansible.builtin.assert:
     that:
@@ -178,10 +162,6 @@
     nic_family: "{{ nic_profile.first_nic_profile_family }}"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: Create NIC profile with missing capability_config status
   ansible.builtin.assert:
@@ -201,10 +181,6 @@
       capability_type: "SRIOV"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: Create NIC profile with missing nic_family status
   ansible.builtin.assert:
@@ -230,10 +206,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Generate spec for updating NIC profile using check mode status
   ansible.builtin.assert:
     that:
@@ -253,10 +225,6 @@
     description: "NIC profile updated"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: Update NIC profile status
   ansible.builtin.assert:
@@ -278,10 +246,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Test idempotency by updating NIC profile with same values status
   ansible.builtin.assert:
     that:
@@ -299,10 +263,6 @@
     description: "NIC profile updated"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: Update NIC profile with wrong ext_id status
   ansible.builtin.assert:
@@ -326,10 +286,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Fetch NIC profile status
   ansible.builtin.assert:
     that:
@@ -349,10 +305,6 @@
     ext_id: "47f1d017-20c3-4641-a7b1-619c9ace0068"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: Fetch NIC profile with wrong ext_id status
   ansible.builtin.assert:
@@ -374,10 +326,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: List NIC profiles status
   ansible.builtin.assert:
     that:
@@ -394,10 +342,6 @@
     filter: "name eq '{{ nic_profile_name }}_second'"
   register: result
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
 
 - name: List NIC profiles with filter status
   ansible.builtin.assert:
@@ -420,10 +364,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: List NIC profiles with limit status
   ansible.builtin.assert:
     that:
@@ -440,10 +380,6 @@
     fetch_all: true
   register: fetch_all_ntnx_nic_profiles_info_v2
   ignore_errors: true
-
-- name: Debug result
-  ansible.builtin.debug:
-    var: fetch_all_ntnx_nic_profiles_info_v2
 
 - name: List all NIC profiles with fetch_all status
   ansible.builtin.assert:
@@ -567,7 +503,8 @@
       - result.failed == false
       - result.response.shared_with_projects is not none
       - result.response.shared_with_projects | length == 3
-      - (result.response.shared_with_projects | sort) == ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid] | sort)
+      - (result.response.shared_with_projects | sort) ==
+        ([nic_profile_share_project1.uuid, nic_profile_share_project2.uuid, nic_profile_share_project3.uuid] | sort)
     fail_msg: "NIC profile share with all three projects failed"
     success_msg: "NIC profile shared with all three projects successfully"
 
@@ -661,10 +598,6 @@
   register: result
   ignore_errors: true
 
-- name: Debug result
-  ansible.builtin.debug:
-    var: result
-
 - name: Delete NIC profile with check mode status
   ansible.builtin.assert:
     that:
@@ -706,27 +639,20 @@
     - "{{ nic_profile_share_project2.uuid }}"
     - "{{ nic_profile_share_project3.uuid }}"
   ignore_errors: true
+  register: delete_project_result
   when: nic_profile_share_project1 is defined
 
-# This is failing: raised a bug https://jira.nutanix.com/browse/ENG-876170 for network funtion (same issue)
-# - name: Delete NIC profiles with wrong ext_id
-#   nutanix.ncp.ntnx_nic_profiles_v2:
-#     ext_id: "4496f8c1-e58e-4f9f-9dbf-be6006eb8c9d"
-#     state: absent
-#   register: result
-#   ignore_errors: true
-
-# - name: Debug result
-#   ansible.builtin.debug:
-#     var: result
-
-# - name: Delete NIC profiles with wrong ext_id status
-#   ansible.builtin.assert:
-#     that:
-#       - result is defined
-#       - result.changed == false
-#       - result.failed == true
-#       - result.msg == "Api Exception raised while fetching NIC profile info using ext_id"
-#       - result.response.data.error | length > 0
-#     success_msg: "Delete NIC profiles with wrong ext_id passed"
-#     fail_msg: "Delete NIC profiles with wrong ext_id failed"
+- name: Status of project deletion for tests
+  ansible.builtin.assert:
+    that:
+      - item.changed == true
+      - item.failed == false
+      - item.ext_id == item.item
+      - item.task_ext_id is defined
+      - item.response.status == "SUCCEEDED"
+    fail_msg: "Unable to delete project created for tests"
+    success_msg: "Project created for tests deleted successfully"
+  loop: "{{ delete_project_result.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: nic_profile_share_project1 is defined
