@@ -101,13 +101,15 @@ msg:
     sample: "Image with ext_id:12345678-1234-1234-1234-123456789012 will be downloaded."
 """
 
-import os  # noqa: E402
-import shutil  # noqa: E402
 import warnings  # noqa: E402
 
 from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
-from ..module_utils.v4.utils import raise_api_exception  # noqa: E402
+from ..module_utils.v4.utils import (  # noqa: E402
+    prepare_sdk_download_directory,
+    raise_api_exception,
+    save_downloaded_response,
+)
 from ..module_utils.v4.vmm.api_client import get_image_api_instance  # noqa: E402
 
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
@@ -140,11 +142,7 @@ def download_image(module, result, api_instance):
             )
         return
 
-    if dest:
-        dest_dir = os.path.dirname(os.path.abspath(dest))
-        if not os.path.isdir(dest_dir):
-            os.makedirs(dest_dir)
-        api_instance.api_client.configuration.download_directory = dest_dir
+    prepare_sdk_download_directory(api_instance, dest)
 
     resp = None
     try:
@@ -156,23 +154,14 @@ def download_image(module, result, api_instance):
             msg="Api Exception raised while downloading image",
         )
 
-    data = resp.to_dict().get("data")
-    if isinstance(data, dict):
-        downloaded_path = data.get("path")
-    else:
-        downloaded_path = getattr(data, "path", None)
-
-    if not downloaded_path:
-        module.fail_json(
-            msg="Failed to determine the downloaded image file path",
-            **result,
-        )
-
-    downloaded_path = str(downloaded_path)
-    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
-        shutil.move(downloaded_path, dest)
-        downloaded_path = dest
-
+    downloaded_path = save_downloaded_response(
+        module,
+        api_instance,
+        resp.to_dict().get("data"),
+        dest=dest,
+        result=result,
+        fail_msg="Failed to determine the downloaded image file path",
+    )
     result["response"] = {
         "path": downloaded_path,
     }
