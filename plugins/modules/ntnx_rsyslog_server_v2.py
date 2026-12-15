@@ -456,8 +456,10 @@ def _set_created_rsyslog_from_list(module, api_instance, cluster_ext_id, result)
             **result,
         )
     server = servers[0]
-    result["ext_id"] = server.get("ext_id")
-    result["response"] = server
+    ext_id = server.get("ext_id")
+    result["ext_id"] = ext_id
+    resp = get_rsyslog_server(module, api_instance, cluster_ext_id, ext_id)
+    result["response"] = strip_internal_attributes(resp.to_dict())
 
 
 def create_rsyslog_server(module, api_instance, cluster_ext_id, result):
