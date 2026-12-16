@@ -16,9 +16,6 @@ version_added: "2.7.0"
 description:
     - This module allows you to create, update and delete external repositories in Nutanix Prism Central.
     - An external repository references an external storage location (for example an NFS server) used by Nutanix services.
-    - If C(state) is C(present) and C(ext_id) is not provided, an external repository is created.
-    - If C(state) is C(present) and C(ext_id) is provided, the external repository is updated.
-    - If C(state) is C(absent) and C(ext_id) is provided, the external repository is deleted.
     - This module uses PC v4 APIs based SDKs
 notes:
     - >-
@@ -36,7 +33,7 @@ notes:
       B(Delete External Repository) -
       Required Roles: Backup Admin, Cluster Admin, Disaster Recovery Admin, Internal Super Admin, Prism Admin,
       Project Admin, Project Manager, Super Admin, Tenant Admin, Tenant Consumer
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
     state:
         description:
