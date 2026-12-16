@@ -40,10 +40,6 @@
       nutanix.ncp.ntnx_local_domain_info_v2:
       register: info
 
-    - name: Print the local domain details
-      ansible.builtin.debug:
-        msg: "{{ info }}"
-
     - name: Unregister the local domain from Nutanix Central
       nutanix.ncp.ntnx_local_domain_v2:
         state: absent

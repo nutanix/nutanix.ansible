@@ -17,7 +17,6 @@ description:
     - Register a domain (Prism Central) with Nutanix Central, establishing a connection
       between Prism Central and their corresponding Nutanix Central components.
     - Unregister the domain from Nutanix Central.
-    - The local domain is a singleton resource, so no external ID is required.
     - This module uses PC v4 APIs based SDKs
 notes:
     - >-
@@ -28,7 +27,7 @@ notes:
     - >-
       B(Unregister Local Domain) -
       Required Roles: Internal Super Admin, Prism Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
     state:
         description:
@@ -127,16 +126,27 @@ response:
   type: dict
   sample:
     {
-      "connection_status": null,
-      "location": null,
-      "name": "admin",
-      "registration_status": {
-          "days_to_expiry": null,
-          "error_stage": null,
-          "identity_provider_ext_id": null,
-          "state": "UNREGISTERED"
+      "name": "my-domain",
+      "target_url": "https://nutanix-central.example.com",
+      "location": {
+          "ext_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          "name": "San Jose",
+          "state": "California",
+          "country": "USA",
+          "coordinates": {
+              "latitude": 45.79998676012279,
+              "longitude": 45.57185558566464
+          },
+          "links": null,
+          "tenant_id": null
       },
-      "target_url": null
+      "registration_status": {
+          "state": "REGISTERED",
+          "error_stage": null,
+          "days_to_expiry": 21,
+          "identity_provider_ext_id": "b41ab06d-e9d7-4660-9beb-f35a200b0033"
+      },
+      "connection_status": null
     }
 
 task_ext_id:
