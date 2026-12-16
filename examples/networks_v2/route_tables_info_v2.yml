@@ -1,0 +1,47 @@
+---
+# Summary:
+# This playbook demonstrates route tables info operations:
+# 1. Get route table by ext_id
+# 2. List all route tables
+# 3. List route tables with filter
+# 4. List route tables with limit
+# 5. List route tables with fetch_all
+
+- name: Route tables info playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        route_table_ext_id: "<route_table_ext_id>"
+        vpc_ext_id: "<vpc_ext_id>"
+
+    - name: Get route table by ext_id
+      nutanix.ncp.ntnx_route_tables_info_v2:
+        ext_id: "{{ route_table_ext_id }}"
+      register: get_result
+
+    - name: List all route tables
+      nutanix.ncp.ntnx_route_tables_info_v2:
+      register: list_result
+
+    - name: List route tables with filter
+      nutanix.ncp.ntnx_route_tables_info_v2:
+        filter: "vpcReference eq '{{ vpc_ext_id }}'"
+      register: filter_result
+
+    - name: List route tables with limit
+      nutanix.ncp.ntnx_route_tables_info_v2:
+        limit: 1
+      register: limit_result
+
+    - name: List route tables with fetch_all
+      nutanix.ncp.ntnx_route_tables_info_v2:
+        fetch_all: true
+      register: fetch_all_result

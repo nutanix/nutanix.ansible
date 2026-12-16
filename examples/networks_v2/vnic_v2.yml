@@ -4,7 +4,7 @@
 #
 # Notes:
 # - Listing / fetching vNICs by subnet is covered by ntnx_subnets_vnics_info_v2
-#   (see examples/networking/SubnetsVnics/subnets_vnics_v2.yml).
+#   (see examples/networks_v2/subnets_vnics_v2.yml).
 # - The migrate operation moves a vNIC between subnets (typically between the
 #   Acropolis legacy stack and the Atlas advanced VLAN / VPC stack).
 
