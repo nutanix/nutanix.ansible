@@ -90,7 +90,6 @@ EXAMPLES = r"""
     validate_certs: false
     ext_id: "d7db5aa1-34cc-4f96-a436-eb2d85c7ff9e"
     vm_ext_id: "9a1aa5ca-20ff-4703-672a-f41ad0a401b9"
-    name: test-gpu
     mode: VIRTUAL
     device_id: 123
     vendor: NVIDIA

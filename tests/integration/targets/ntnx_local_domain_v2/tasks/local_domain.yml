@@ -1,0 +1,102 @@
+---
+- name: Start ntnx_local_domain_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_local_domain_v2 tests
+
+# Registering/unregistering a local domain mutates a shared Prism Central's
+# connection to a real Nutanix Central and requires an external Nutanix Central
+# endpoint with valid credentials. Live register/unregister are therefore
+# covered through check mode (no mutation) plus negative validation and the
+# read-only info module.
+
+- name: Register local domain with check mode enabled
+  nutanix.ncp.ntnx_local_domain_v2:
+    state: present
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    identity_provider_ext_id: "426e552c-5a6d-4f33-bf4c-7248ec0911bd"
+    target_url: "https://nutanix-central.example.com"
+    tenant_ext_id: "f450d1f8-0d64-48f6-8ccc-476c28beba95"
+    credentials:
+      api_key: "example-api-key"
+      key_id: "a8b23a49-e874-483d-85df-71782f4e0d75"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Register local domain with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.domain_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.identity_provider_ext_id == "426e552c-5a6d-4f33-bf4c-7248ec0911bd"
+      - result.response.target_url == "https://nutanix-central.example.com"
+      - result.response.tenant_ext_id == "f450d1f8-0d64-48f6-8ccc-476c28beba95"
+      - result.response.credentials.key_id == "a8b23a49-e874-483d-85df-71782f4e0d75"
+    fail_msg: Register local domain with check mode enabled failed
+    success_msg: Register local domain with check mode enabled passed
+
+- name: Register local domain with missing required parameters
+  nutanix.ncp.ntnx_local_domain_v2:
+    state: present
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Register local domain with missing required parameters status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - result.msg is defined
+    fail_msg: Register local domain with missing required parameters did not fail as expected
+    success_msg: Register local domain with missing required parameters failed as expected
+
+- name: Register local domain with missing credentials
+  nutanix.ncp.ntnx_local_domain_v2:
+    state: present
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    identity_provider_ext_id: "426e552c-5a6d-4f33-bf4c-7248ec0911bd"
+    target_url: "https://nutanix-central.example.com"
+    tenant_ext_id: "f450d1f8-0d64-48f6-8ccc-476c28beba95"
+  register: result
+  ignore_errors: true
+
+- name: Register local domain with missing credentials status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+      - result.msg is defined
+    fail_msg: Register local domain with missing credentials did not fail as expected
+    success_msg: Register local domain with missing credentials failed as expected
+
+- name: Get the local domain registered with Nutanix Central
+  nutanix.ncp.ntnx_local_domain_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: Get the local domain status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.response is defined
+    fail_msg: Get the local domain info task did not run as expected
+    success_msg: Get the local domain info task ran as expected
+
+- name: Unregister local domain with check mode enabled
+  nutanix.ncp.ntnx_local_domain_v2:
+    state: absent
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Unregister local domain with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Local domain will be unregistered."
+    fail_msg: Unregister local domain with check mode enabled failed
+    success_msg: Unregister local domain with check mode enabled passed

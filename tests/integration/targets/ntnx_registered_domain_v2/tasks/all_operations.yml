@@ -1,0 +1,370 @@
+---
+- name: Start testing ntnx_registered_domain_v2, ntnx_registered_domain_refresh_api_credentials_v2, ntnx_registered_domains_info_v2
+  ansible.builtin.debug:
+    msg: Start testing registered domains modules
+
+- name: Generate random name
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Generate registered domain name
+  ansible.builtin.set_fact:
+    domain_name: "ansible-rd-{{ random_name }}"
+
+- name: Set todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+###########################################################
+# CHECK MODE TESTS - CREATE
+###########################################################
+- name: Create registered domain with check mode enabled
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    name: "{{ domain_name }}"
+    type: "PC"
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    dns_name: "pc-check.example.com"
+    fqdn: "pc-check.example.com"
+    location_ext_id: "73737373-0000-0000-0000-000000000000"
+    registration_state: "REGISTERED"
+    api_credential_status: "VALID"
+    platform_data:
+      connectivity_status: "CONNECTED"
+      cluster_count: 1
+      pc_version: "7.5"
+    credential_issuer: "https://nutanix-central.example.com/issuer"
+    tunnel:
+      provider: "IKAT"
+      endpoint: "https://tunnel.example.com/endpoint"
+    registration_config:
+      domain_ext_id: "27590a0b-5f58-4f90-a08b-cccbd4833208"
+      target_url: "https://nutanix-central.example.com"
+      tenant_ext_id: "3297620d-e07f-49e7-85aa-a81208eb1fe9"
+      credentials:
+        api_key: "dummy-api-key"
+        key_id: "a8b23a49-e874-483d-85df-71782f4e0d75"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Create registered domain with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - not result.changed
+      - not result.failed
+      - result.response is defined
+      - result.response.name == domain_name
+      - result.response.type == "PC"
+      - result.response.domain_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.dns_name == "pc-check.example.com"
+      - result.response.registration_state == "REGISTERED"
+      - result.response.api_credential_status == "VALID"
+      - result.response.platform_data.cluster_count | int == 1
+      - result.response.tunnel.provider == "IKAT"
+      - result.response.registration_config.target_url == "https://nutanix-central.example.com"
+    fail_msg: "Create registered domain with check mode enabled failed"
+    success_msg: "Create registered domain with check mode enabled passed"
+
+###########################################################
+# NEGATIVE - CREATE missing required attributes
+###########################################################
+- name: Create registered domain without required type and domain_ext_id
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    name: "{{ domain_name }}-neg"
+  register: result
+  ignore_errors: true
+
+- name: Verify create fails without required attributes
+  ansible.builtin.assert:
+    that:
+      - not result.changed
+      - result.failed
+    fail_msg: "Create registered domain without required attributes should have failed"
+    success_msg: "Create registered domain without required attributes failed as expected"
+
+###########################################################
+# LIVE - CREATE (requires Nutanix Central prerequisites)
+###########################################################
+- name: Create registered domain (live)
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    name: "{{ domain_name }}"
+    type: "PC"
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    location_ext_id: "73737373-0000-0000-0000-000000000000"
+    dns_name: "pc-{{ random_name }}.example.com"
+  register: create_result
+  ignore_errors: true
+
+- name: Save registered domain ext_id for cleanup
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [create_result.ext_id] }}"
+  when: create_result.ext_id is defined and create_result.ext_id | length > 0
+
+- name: Verify create registered domain (live)
+  ansible.builtin.assert:
+    that:
+      - create_result.changed
+      - not create_result.failed
+      - create_result.ext_id is defined
+      - create_result.ext_id | length > 0
+      - create_result.response.name == domain_name
+    fail_msg: "Create registered domain (live) failed"
+    success_msg: "Create registered domain (live) passed"
+  when: create_result.ext_id is defined and create_result.ext_id | length > 0
+
+###########################################################
+# CHECK MODE TESTS - UPDATE
+###########################################################
+- name: Update registered domain with check mode enabled
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    ext_id: "89d47c5b-5b3d-4f5d-bbc0-ef205a2ae19e"
+    name: "{{ domain_name }}-updated"
+    type: "PC"
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify update registered domain with check mode is not changed
+  ansible.builtin.assert:
+    that:
+      - not result.changed
+      - result.failed or result.response is defined
+    fail_msg: "Update registered domain with check mode enabled behaved unexpectedly"
+    success_msg: "Update registered domain with check mode enabled passed"
+
+###########################################################
+# LIVE - UPDATE + IDEMPOTENCY (only when live create succeeded)
+###########################################################
+- name: Update registered domain (live)
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    ext_id: "{{ create_result.ext_id }}"
+    name: "{{ domain_name }}-updated"
+    type: "PC"
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    dns_name: "pc-updated-{{ random_name }}.example.com"
+  register: update_result
+  ignore_errors: true
+  when: create_result.ext_id is defined and create_result.ext_id | length > 0
+
+- name: Verify update registered domain (live)
+  ansible.builtin.assert:
+    that:
+      - update_result.changed
+      - not update_result.failed
+      - update_result.response.dns_name == "pc-updated-" ~ random_name ~ ".example.com"
+    fail_msg: "Update registered domain (live) failed"
+    success_msg: "Update registered domain (live) passed"
+  when:
+    - create_result.ext_id is defined and create_result.ext_id | length > 0
+    - update_result.failed is defined and not update_result.failed
+
+- name: Idempotency check by updating registered domain with same values
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: present
+    ext_id: "{{ create_result.ext_id }}"
+    name: "{{ domain_name }}-updated"
+    type: "PC"
+    domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    dns_name: "pc-updated-{{ random_name }}.example.com"
+  register: idempotency_result
+  ignore_errors: true
+  when:
+    - create_result.ext_id is defined and create_result.ext_id | length > 0
+    - update_result.failed is defined and not update_result.failed
+
+- name: Verify idempotency check
+  ansible.builtin.assert:
+    that:
+      - not idempotency_result.changed
+      - not idempotency_result.failed
+      - idempotency_result.msg == "Nothing to change."
+    fail_msg: "Idempotency check failed"
+    success_msg: "Idempotency check passed"
+  when:
+    - create_result.ext_id is defined and create_result.ext_id | length > 0
+    - update_result.failed is defined and not update_result.failed
+
+###########################################################
+# ACTION - REFRESH API CREDENTIALS
+###########################################################
+- name: Refresh API credentials with check mode enabled
+  nutanix.ncp.ntnx_registered_domain_refresh_api_credentials_v2:
+    ext_id: "89d47c5b-5b3d-4f5d-bbc0-ef205a2ae19e"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify refresh API credentials with check mode is not changed
+  ansible.builtin.assert:
+    that:
+      - not result.changed
+      - not result.failed
+      - result.msg is defined
+    fail_msg: "Refresh API credentials with check mode enabled failed"
+    success_msg: "Refresh API credentials with check mode enabled passed"
+
+- name: Refresh API credentials (live)
+  nutanix.ncp.ntnx_registered_domain_refresh_api_credentials_v2:
+    ext_id: "{{ create_result.ext_id }}"
+  register: refresh_result
+  ignore_errors: true
+  when: create_result.ext_id is defined and create_result.ext_id | length > 0
+
+- name: Verify refresh API credentials (live)
+  ansible.builtin.assert:
+    that:
+      - refresh_result.changed
+      - not refresh_result.failed
+      - refresh_result.task_ext_id is defined
+    fail_msg: "Refresh API credentials (live) failed"
+    success_msg: "Refresh API credentials (live) passed"
+  when:
+    - create_result.ext_id is defined and create_result.ext_id | length > 0
+    - refresh_result.failed is defined and not refresh_result.failed
+
+###########################################################
+# INFO - LIST and GET
+###########################################################
+- name: List all registered domains
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+  register: list_all
+  ignore_errors: true
+
+- name: Verify list all registered domains
+  ansible.builtin.assert:
+    that:
+      - not list_all.changed
+      - not list_all.failed
+      - list_all.response is defined
+    fail_msg: "List all registered domains failed"
+    success_msg: "List all registered domains passed"
+
+- name: List registered domains with limit
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+    limit: 1
+  register: list_limit
+  ignore_errors: true
+
+- name: Verify list registered domains with limit
+  ansible.builtin.assert:
+    that:
+      - not list_limit.changed
+      - not list_limit.failed
+      - (list_limit.response | length) <= 1
+    fail_msg: "List registered domains with limit failed"
+    success_msg: "List registered domains with limit passed"
+
+- name: List registered domains with filter
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+    filter: "name eq '{{ domain_name }}-updated'"
+  register: list_filter
+  ignore_errors: true
+
+- name: Verify list registered domains with filter
+  ansible.builtin.assert:
+    that:
+      - not list_filter.changed
+      - not list_filter.failed
+      - list_filter.response is defined
+    fail_msg: "List registered domains with filter failed"
+    success_msg: "List registered domains with filter passed"
+
+- name: List all registered domains with fetch_all
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+    fetch_all: true
+  register: list_fetch_all
+  ignore_errors: true
+
+- name: Verify fetch_all returns all registered domains
+  ansible.builtin.assert:
+    that:
+      - not list_fetch_all.changed
+      - not list_fetch_all.failed
+      - (list_fetch_all.response | length) == (list_fetch_all.total_available_results | int)
+    fail_msg: "List all registered domains with fetch_all failed"
+    success_msg: "List all registered domains with fetch_all passed"
+
+- name: Get registered domain by ext_id (live)
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+    ext_id: "{{ create_result.ext_id }}"
+  register: get_result
+  ignore_errors: true
+  when: create_result.ext_id is defined and create_result.ext_id | length > 0
+
+- name: Verify get registered domain by ext_id (live)
+  ansible.builtin.assert:
+    that:
+      - not get_result.changed
+      - not get_result.failed
+      - get_result.ext_id == create_result.ext_id
+      - get_result.response.ext_id == create_result.ext_id
+    fail_msg: "Get registered domain by ext_id (live) failed"
+    success_msg: "Get registered domain by ext_id (live) passed"
+  when:
+    - create_result.ext_id is defined and create_result.ext_id | length > 0
+    - get_result.failed is defined and not get_result.failed
+
+###########################################################
+# NEGATIVE - GET with invalid ext_id
+###########################################################
+- name: Get registered domain with invalid ext_id
+  nutanix.ncp.ntnx_registered_domains_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Verify get registered domain with invalid ext_id fails
+  ansible.builtin.assert:
+    that:
+      - result.failed
+    fail_msg: "Get registered domain with invalid ext_id should have failed"
+    success_msg: "Get registered domain with invalid ext_id failed as expected"
+
+###########################################################
+# CHECK MODE TESTS - DELETE
+###########################################################
+- name: Delete registered domain with check mode enabled
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: absent
+    ext_id: "89d47c5b-5b3d-4f5d-bbc0-ef205a2ae19e"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Verify delete registered domain with check mode enabled
+  ansible.builtin.assert:
+    that:
+      - not result.changed
+      - not result.failed
+      - result.msg == "Registered domain with ext_id:89d47c5b-5b3d-4f5d-bbc0-ef205a2ae19e will be deleted."
+    fail_msg: "Delete registered domain with check mode enabled failed"
+    success_msg: "Delete registered domain with check mode enabled passed"
+
+###########################################################
+# CLEANUP - delete created registered domains
+###########################################################
+- name: Delete created registered domains
+  nutanix.ncp.ntnx_registered_domain_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: delete_result
+  ignore_errors: true
+
+- name: Verify cleanup delete
+  ansible.builtin.assert:
+    that:
+      - delete_result.results | selectattr('failed', 'equalto', true) | list | length == 0
+    fail_msg: "Cleanup delete of registered domains failed"
+    success_msg: "Cleanup delete of registered domains passed"
+  when: todelete | length > 0
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []

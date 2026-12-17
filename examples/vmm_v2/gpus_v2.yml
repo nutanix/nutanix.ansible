@@ -1,0 +1,75 @@
+---
+# Summary:
+# This playbook demonstrates GPU attach/detach and info operations:
+# 1. Attach GPU to a VM
+# 2. Get GPU by ext_id
+# 3. List all GPUs attached to a VM
+# 4. List GPUs with filter
+# 5. List GPUs with limit
+# 6. List GPUs with fetch_all
+# 7. Detach GPU from a VM
+
+- name: GPUs playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        vm_ext_id: "<vm_ext_id>"
+        gpu_ext_id: "<gpu_ext_id>"
+        device_id: 123
+        vendor: "NVIDIA"
+        mode: "VIRTUAL"
+
+    - name: Attach GPU to VM
+      nutanix.ncp.ntnx_gpus_v2:
+        state: present
+        ext_id: "{{ gpu_ext_id }}"
+        vm_ext_id: "{{ vm_ext_id }}"
+        mode: "{{ mode }}"
+        device_id: "{{ device_id }}"
+        vendor: "{{ vendor }}"
+      register: attach_result
+
+    - name: Get GPU by ext_id
+      nutanix.ncp.ntnx_gpus_info_v2:
+        ext_id: "{{ gpu_ext_id }}"
+        vm_ext_id: "{{ vm_ext_id }}"
+      register: get_result
+
+    - name: List all GPUs attached to a VM
+      nutanix.ncp.ntnx_gpus_info_v2:
+        vm_ext_id: "{{ vm_ext_id }}"
+      register: list_result
+
+    - name: List GPUs with filter
+      nutanix.ncp.ntnx_gpus_info_v2:
+        vm_ext_id: "{{ vm_ext_id }}"
+        filter: "mode eq '{{ mode }}'"
+      register: filter_result
+
+    - name: List GPUs with limit
+      nutanix.ncp.ntnx_gpus_info_v2:
+        vm_ext_id: "{{ vm_ext_id }}"
+        limit: 1
+      register: limit_result
+
+    - name: List GPUs with fetch_all
+      nutanix.ncp.ntnx_gpus_info_v2:
+        vm_ext_id: "{{ vm_ext_id }}"
+        fetch_all: true
+      register: fetch_all_result
+
+    - name: Detach GPU from VM
+      nutanix.ncp.ntnx_gpus_v2:
+        state: absent
+        ext_id: "{{ gpu_ext_id }}"
+        vm_ext_id: "{{ vm_ext_id }}"
+        wait: true
+      register: detach_result
