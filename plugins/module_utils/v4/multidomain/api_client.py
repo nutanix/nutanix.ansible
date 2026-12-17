@@ -133,6 +133,18 @@ def get_local_domain_api_instance(module):
     return ntnx_multidomain_py_client.LocalDomainApi(api_client=api_client)
 
 
+def get_object_storage_configs_api_instance(module):
+    """
+    This method will return object storage configs api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): ObjectStorageConfigsApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_multidomain_py_client.ObjectStorageConfigsApi(api_client=api_client)
+
+
 def get_locations_api_instance(module):
     """
     This method will return locations api instance.

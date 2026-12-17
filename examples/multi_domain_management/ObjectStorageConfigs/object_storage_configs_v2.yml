@@ -1,0 +1,86 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create an Object Storage Config
+# 2. Update the Object Storage Config
+# 3. Get the Object Storage Config using ext_id
+# 4. List all Object Storage Configs
+# 5. List Object Storage Configs with filter
+# 6. List Object Storage Configs with limit
+# 7. List all Object Storage Configs with fetch_all
+# 8. Delete the Object Storage Config
+
+- name: Object Storage Config CRUD playbook. Create, update, read and delete the Object Storage Config.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        project_ext_id: "<project_ext_id>"
+
+    - name: Create Object Storage Config
+      nutanix.ncp.ntnx_object_storage_config_v2:
+        state: present
+        name: "object_storage_config_ansible"
+        description: "Object Storage Config created by Ansible"
+        project_ext_id: "{{ project_ext_id }}"
+        provider_config:
+          nutanix_objects:
+            end_point: "https://10.1.2.100"
+            access_key: "access_key_example_value"
+            secret_key: "secret_key_example_value"
+            bucket_name: "ansible-bucket"
+      register: created
+
+    - name: Update Object Storage Config
+      nutanix.ncp.ntnx_object_storage_config_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: "object_storage_config_ansible_updated"
+        description: "Object Storage Config updated by Ansible"
+        provider_config:
+          nutanix_objects:
+            end_point: "https://10.1.2.100"
+            access_key: "access_key_updated_value"
+            secret_key: "secret_key_updated_value"
+      register: updated
+
+    - name: Get the Object Storage Config using ext_id
+      nutanix.ncp.ntnx_object_storage_configs_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: Print Object Storage Config details
+      ansible.builtin.debug:
+        msg: "{{ info }}"
+
+    - name: List all Object Storage Configs
+      nutanix.ncp.ntnx_object_storage_configs_info_v2:
+      register: list_all
+
+    - name: List Object Storage Configs with filter
+      nutanix.ncp.ntnx_object_storage_configs_info_v2:
+        filter: "name eq 'object_storage_config_ansible_updated'"
+      register: list_filter
+
+    - name: List Object Storage Configs with limit
+      nutanix.ncp.ntnx_object_storage_configs_info_v2:
+        limit: 1
+      register: list_limit
+
+    - name: List all Object Storage Configs with fetch_all
+      nutanix.ncp.ntnx_object_storage_configs_info_v2:
+        fetch_all: true
+      register: list_fetch_all
+
+    - name: Delete the Object Storage Config
+      nutanix.ncp.ntnx_object_storage_config_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted
