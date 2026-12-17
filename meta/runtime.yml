@@ -598,3 +598,4 @@ action_groups:
     - ntnx_local_domain_info_v2
     - ntnx_object_storage_config_v2
     - ntnx_object_storage_configs_info_v2
+    - ntnx_locations_info_v2
