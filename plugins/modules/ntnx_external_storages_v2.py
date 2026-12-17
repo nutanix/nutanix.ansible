@@ -11,15 +11,14 @@ __metaclass__ = type
 DOCUMENTATION = r"""
 ---
 module: ntnx_external_storages_v2
-short_description: Create, update and delete external storages in Nutanix Prism Central
+short_description: Create and update external storages in Nutanix Prism Central
 version_added: 2.7.0
 description:
-  - This module allows you to create, update and delete external storages in Nutanix Prism Central.
+  - This module allows you to create and update external storages in Nutanix Prism Central.
   - An external storage represents a third-party storage provider (for example Dell PowerFlex,
     Everpure FlashArray or Dell PowerStore) that is connected to an AOS cluster.
   - If C(state) is C(present) and C(ext_id) is not provided, an external storage is created.
   - If C(state) is C(present) and C(ext_id) is provided, the external storage is updated.
-  - If C(state) is C(absent) and C(ext_id) is provided, the external storage is deleted.
   - This module uses PC v4 APIs based SDKs.
 notes:
   - >-
@@ -27,9 +26,6 @@ notes:
     The required roles depend on the operation being performed.
   - >-
     B(Create an External Storage) -
-    Required Roles: Cluster Admin, Prism Admin, Storage Admin, Super Admin
-  - >-
-    B(Delete an External Storage) -
     Required Roles: Cluster Admin, Prism Admin, Storage Admin, Super Admin
   - >-
     B(Update an External Storage) -
@@ -45,17 +41,15 @@ options:
     description:
       - If C(state) is set to C(present) and C(ext_id) is not provided then the operation will be create external storage.
       - If C(state) is set to C(present) and C(ext_id) is provided then the operation will be update external storage.
-      - If C(state) is set to C(absent) and C(ext_id) is provided then the operation will be delete external storage.
     type: str
     required: false
     choices:
       - present
-      - absent
     default: present
   ext_id:
     description:
       - The external ID (UUID) of the external storage.
-      - Required for the update and delete operations.
+      - Required for the update operation.
     type: str
     required: false
   name:
@@ -266,26 +260,14 @@ EXAMPLES = r"""
         storage_pool_name: "sp-01"
   register: result
   ignore_errors: true
-
-- name: Delete external storage
-  nutanix.ncp.ntnx_external_storages_v2:
-    nutanix_host: "{{ ip }}"
-    nutanix_username: "{{ username }}"
-    nutanix_password: "{{ password }}"
-    validate_certs: false
-    state: absent
-    ext_id: "2e40ff57-20aa-4d2b-b179-298db969c20d"
-  register: result
-  ignore_errors: true
 """
 
 RETURN = r"""
 response:
   description:
-    - Response for creating, updating, or deleting external storage.
-    - If the operation is create or update and C(wait) is true, it will return the external storage details.
-    - If the operation is create or update and C(wait) is false, it will return the task details.
-    - If the operation is delete, it will return the task details.
+    - Response for creating or updating external storage.
+    - If C(wait) is true, it will return the external storage details.
+    - If C(wait) is false, it will return the task details.
   returned: always
   type: dict
   sample:
@@ -354,7 +336,7 @@ failed:
 
 msg:
   description: This indicates the message if any message occurred.
-  returned: When there is an error, module is idempotent or check mode (in delete operation)
+  returned: When there is an error or module is idempotent
   type: str
   sample: "Api Exception raised while creating external storage"
 """
@@ -477,6 +459,7 @@ def get_module_spec():
     )
 
     module_args = dict(
+        state=dict(type="str", choices=["present"], default="present"),
         ext_id=dict(type="str", required=False),
         name=dict(type="str", required=False),
         cluster_ext_id=dict(type="str", required=False),
@@ -610,42 +593,12 @@ def update_external_storage(module, api_instance, result):
     result["changed"] = True
 
 
-def delete_external_storage(module, api_instance, result):
-    ext_id = module.params.get("ext_id")
-    result["ext_id"] = ext_id
-
-    if module.check_mode:
-        result["msg"] = "External storage with ext_id:{0} will be deleted.".format(
-            ext_id
-        )
-        return
-
-    resp = None
-    try:
-        resp = api_instance.delete_external_storage_by_id(extId=ext_id)
-    except Exception as e:
-        raise_api_exception(
-            module=module,
-            exception=e,
-            msg="Api Exception raised while deleting external storage",
-        )
-
-    task_ext_id = resp.data.ext_id
-    result["task_ext_id"] = task_ext_id
-    result["response"] = strip_internal_attributes(resp.data.to_dict())
-    if task_ext_id and module.params.get("wait"):
-        task_status = wait_for_completion(module, task_ext_id)
-        result["response"] = strip_internal_attributes(task_status.to_dict())
-    result["changed"] = True
-
-
 def run_module():
     module = BaseModuleV4(
         argument_spec=get_module_spec(),
         supports_check_mode=True,
         required_if=[
             ("state", "present", ("name", "ext_id"), True),
-            ("state", "absent", ("ext_id",)),
         ],
     )
     if SDK_IMP_ERROR:
@@ -659,17 +612,12 @@ def run_module():
         "changed": False,
         "response": None,
         "failed": False,
-        "ext_id": None,
     }
     api_instance = get_external_storages_api_instance(module)
-    state = module.params.get("state")
-    if state == "present":
-        if module.params.get("ext_id"):
-            update_external_storage(module, api_instance, result)
-        else:
-            create_external_storage(module, api_instance, result)
+    if module.params.get("ext_id"):
+        update_external_storage(module, api_instance, result)
     else:
-        delete_external_storage(module, api_instance, result)
+        create_external_storage(module, api_instance, result)
     module.exit_json(**result)
 
 

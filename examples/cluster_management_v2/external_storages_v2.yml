@@ -9,7 +9,6 @@
 # 5. List external storages with a filter
 # 6. List external storages with a limit
 # 7. List all external storages with fetch_all
-# 8. Delete the external storage
 #
 # NOTE: External storages talk to Prism Central. Creating an external storage requires a
 # reachable third-party storage backend (Dell PowerFlex / Everpure FlashArray / Dell PowerStore)
@@ -104,11 +103,3 @@
         fetch_all: true
       register: result
       ignore_errors: true
-
-    - name: Delete external storage
-      nutanix.ncp.ntnx_external_storages_v2:
-        state: absent
-        ext_id: "{{ external_storage_ext_id }}"
-      register: result
-      ignore_errors: true
-      when: external_storage_ext_id | length > 0
