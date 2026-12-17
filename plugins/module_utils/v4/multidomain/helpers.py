@@ -89,6 +89,26 @@ def get_local_domain(module, api_instance):
         )
 
 
+def get_object_storage_config(module, api_instance, ext_id):
+    """
+    Get object storage config by ext_id.
+    Args:
+        module: Ansible module
+        api_instance (object): ObjectStorageConfigsApi instance
+        ext_id (str): External ID of the object storage config
+    Returns:
+        object_storage_config (object): ObjectStorageConfig data object
+    """
+    try:
+        return api_instance.get_object_storage_config_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching object storage config using ext_id",
+        )
+
+
 def get_registered_domain(module, api_instance, ext_id):
     """
     Get registered domain by ext_id.

@@ -103,6 +103,7 @@ class Tasks:
         )
         BUCKET_MIGRATION = "objects:config:bucket-migration"
         REGISTERED_DOMAIN = "multidomain:config:registered-domain"
+        OBJECT_STORAGE_CONFIG = "multidomain:config:object-storage-config"
 
     class CompletetionDetailsName:
         """Completion details name for the task entities affected"""

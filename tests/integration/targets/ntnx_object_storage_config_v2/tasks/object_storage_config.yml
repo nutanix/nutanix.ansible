@@ -1,0 +1,335 @@
+---
+- name: Start Object Storage Config tests
+  ansible.builtin.debug:
+    msg: "Start Object Storage Config tests"
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=8)[0] }}"
+
+- name: Set entity names
+  ansible.builtin.set_fact:
+    osc1: "ansible-osc-{{ random_name }}"
+    osc1_updated: "ansible-osc-{{ random_name }}-updated"
+
+- name: Initialize todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+#############################################
+# Prerequisite: discover a project ext_id
+#############################################
+- name: List projects to discover a project ext_id
+  nutanix.ncp.ntnx_projects_info_v2:
+    limit: 1
+  register: projects_result
+  ignore_errors: true
+
+- name: Set project_ext_id fact from discovered project
+  ansible.builtin.set_fact:
+    project_ext_id: "{{ projects_result.response[0].ext_id }}"
+  when:
+    - projects_result.response is defined
+    - projects_result.response | length > 0
+
+#############################################
+# Create with check_mode
+#############################################
+- name: Create Object Storage Config with check mode enabled
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: present
+    name: "{{ osc1 }}"
+    description: test-ansible-osc-desc
+    project_ext_id: "83083083-0000-0000-0000-000000000000"
+    provider_config:
+      nutanix_objects:
+        end_point: "https://10.1.2.100"
+        access_key: "check-mode-access-key-00"
+        secret_key: "check-mode-secret-key"
+        bucket_name: "check-mode-bucket"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Create Object Storage Config with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == osc1
+      - result.response.project_ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.provider_config.end_point == "https://10.1.2.100"
+      - result.response.provider_config.bucket_name == "check-mode-bucket"
+    fail_msg: Create Object Storage Config with check mode enabled failed
+    success_msg: Create Object Storage Config with check mode enabled passed
+
+#############################################
+# Create (live)
+#############################################
+- name: Create Object Storage Config
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: present
+    name: "{{ osc1 }}"
+    description: "Object Storage Config created by Ansible"
+    project_ext_id: "{{ project_ext_id }}"
+    provider_config:
+      nutanix_objects:
+        end_point: "https://10.1.2.100"
+        access_key: "ansible-access-key-value"
+        secret_key: "ansible-secret-key-value"
+        bucket_name: "ansible-bucket"
+  register: result
+  ignore_errors: true
+
+- name: Create Object Storage Config status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response is defined
+      - result.response.name == osc1
+      - result.response.description == "Object Storage Config created by Ansible"
+    fail_msg: Create Object Storage Config failed
+    success_msg: Create Object Storage Config passed
+
+- name: Add created Object Storage Config to todelete list
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+  when: result.ext_id is defined
+
+#############################################
+# Update with check_mode
+#############################################
+- name: Update Object Storage Config with check mode enabled
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    name: "{{ osc1_updated }}"
+    description: "Object Storage Config updated by Ansible"
+    provider_config:
+      nutanix_objects:
+        end_point: "https://10.1.2.100"
+        access_key: "ansible-access-key-value"
+        secret_key: "ansible-secret-key-value"
+  register: result
+  check_mode: true
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: Update Object Storage Config with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == osc1_updated
+    fail_msg: Update Object Storage Config with check mode enabled failed
+    success_msg: Update Object Storage Config with check mode enabled passed
+  when: todelete | length > 0
+
+#############################################
+# Update (live)
+#############################################
+- name: Update Object Storage Config
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: present
+    ext_id: "{{ todelete[0] }}"
+    name: "{{ osc1_updated }}"
+    description: "Object Storage Config updated by Ansible"
+    provider_config:
+      nutanix_objects:
+        end_point: "https://10.1.2.100"
+        access_key: "ansible-access-key-value"
+        secret_key: "ansible-secret-key-value"
+  register: result
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: Update Object Storage Config status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.response.name == osc1_updated
+      - result.response.description == "Object Storage Config updated by Ansible"
+    fail_msg: Update Object Storage Config failed
+    success_msg: Update Object Storage Config passed
+  when: todelete | length > 0
+
+#############################################
+# Negative: create with missing required args
+#############################################
+- name: Create Object Storage Config with missing provider_config (negative)
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: present
+    name: "{{ osc1 }}-neg"
+    project_ext_id: "{{ project_ext_id | default('83083083-0000-0000-0000-000000000000') }}"
+  register: result
+  ignore_errors: true
+
+- name: Create Object Storage Config with missing provider_config status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Negative create (missing provider_config) did not fail as expected
+    success_msg: Negative create (missing provider_config) passed
+
+#############################################
+# Info: get by ext_id
+#############################################
+- name: Get Object Storage Config by ext_id
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+    ext_id: "{{ todelete[0] }}"
+  register: result
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: Get Object Storage Config by ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == todelete[0]
+      - result.response.ext_id == todelete[0]
+      - result.response.name == osc1_updated
+    fail_msg: Get Object Storage Config by ext_id failed
+    success_msg: Get Object Storage Config by ext_id passed
+  when: todelete | length > 0
+
+#############################################
+# Info: list all
+#############################################
+- name: List all Object Storage Configs
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all Object Storage Configs status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length > 0
+      - result.total_available_results is defined
+    fail_msg: List all Object Storage Configs failed
+    success_msg: List all Object Storage Configs passed
+
+#############################################
+# Info: list with limit
+#############################################
+- name: List Object Storage Configs with limit
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List Object Storage Configs with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+    fail_msg: List Object Storage Configs with limit failed
+    success_msg: List Object Storage Configs with limit passed
+
+#############################################
+# Info: list with filter
+#############################################
+- name: List Object Storage Configs with filter
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+    filter: "name eq '{{ osc1_updated }}'"
+  register: result
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: List Object Storage Configs with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+      - result.response[0].name == osc1_updated
+    fail_msg: List Object Storage Configs with filter failed
+    success_msg: List Object Storage Configs with filter passed
+  when: todelete | length > 0
+
+#############################################
+# Info: fetch_all
+#############################################
+- name: List all Object Storage Configs with fetch_all
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all Object Storage Configs with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all Object Storage Configs with fetch_all failed
+    success_msg: List all Object Storage Configs with fetch_all passed
+
+#############################################
+# Negative: get with invalid ext_id
+#############################################
+- name: Get Object Storage Config with invalid ext_id (negative)
+  nutanix.ncp.ntnx_object_storage_configs_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get Object Storage Config with invalid ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Negative get (invalid ext_id) did not fail as expected
+    success_msg: Negative get (invalid ext_id) passed
+
+#############################################
+# Delete with check_mode
+#############################################
+- name: Delete Object Storage Config with check mode enabled
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: absent
+    ext_id: "{{ todelete[0] }}"
+  register: result
+  check_mode: true
+  ignore_errors: true
+  when: todelete | length > 0
+
+- name: Delete Object Storage Config with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Object storage config with ext_id:{{ todelete[0] }} will be deleted."
+    fail_msg: Delete Object Storage Config with check mode enabled failed
+    success_msg: Delete Object Storage Config with check mode enabled passed
+  when: todelete | length > 0
+
+#############################################
+# Delete (live) / cleanup
+#############################################
+- name: Delete created Object Storage Configs
+  nutanix.ncp.ntnx_object_storage_config_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  register: result
+  loop: "{{ todelete }}"
+  ignore_errors: true
+
+- name: Delete Object Storage Config status
+  ansible.builtin.assert:
+    that:
+      - result.results | selectattr('changed', 'equalto', true) | list | length == todelete | length
+    fail_msg: Delete Object Storage Config failed
+    success_msg: Delete Object Storage Config passed
+  when: todelete | length > 0
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []
