@@ -454,13 +454,15 @@ error:
     returned: When an error occurs
 """
 
-import copy  # noqa: E402
 import traceback  # noqa: E402
 import warnings  # noqa: E402
 
 from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.monitoring.api_client import (  # noqa: E402
     get_etag,
@@ -595,11 +597,21 @@ def get_module_spec():
 
 
 def check_cluster_config_idempotency(current_spec, update_spec):
+    """
+    Compare only fields present in the sparse update payload against current state.
+
+    The update API accepts partial bodies, so the module sends only playbook-provided
+    fields. Full GET writeback would re-send read-only nested metadata (for example
+    validValueRanges.minimumValue) that fails oneOf schema validation.
+    """
     current = strip_internal_attributes(current_spec.to_dict())
     updated = strip_internal_attributes(update_spec.to_dict())
+    remove_param_with_none_value(current)
+    remove_param_with_none_value(updated)
     for field in _READ_ONLY_FIELDS:
         current.pop(field, None)
         updated.pop(field, None)
+    strip_extra_attrs(current, updated)
     return current == updated
 
 
@@ -616,9 +628,10 @@ def update_cluster_config(module, result, api_instance):
             **result,
         )
 
+    # Build a sparse body from playbook params only. The API merges partial PUTs, and
+    # writing back GET state reintroduces read-only oneOf fields that fail validation.
     sg = SpecGenerator(module)
-    default_spec = copy.deepcopy(current_spec)
-    update_spec, err = sg.generate_spec(obj=default_spec)
+    update_spec, err = sg.generate_spec(obj=sdk.ClusterConfig())
     if err:
         result["error"] = err
         module.fail_json(
