@@ -25,7 +25,7 @@ notes:
       B(View External Repository) -
       Required Roles: Backup Admin, Cluster Admin, Disaster Recovery Admin, Disaster Recovery Viewer, Internal Super Admin,
       Prism Admin, Prism Viewer, Project Admin, Project Manager, Super Admin, Tenant Admin, Tenant Consumer
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
     ext_id:
         description:

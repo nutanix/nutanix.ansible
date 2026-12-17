@@ -565,7 +565,6 @@ def run_module():
         "changed": False,
         "response": None,
         "failed": False,
-        "ext_id": None,
     }
     api_instance = get_external_repositories_api_instance(module)
     state = module.params.get("state")
