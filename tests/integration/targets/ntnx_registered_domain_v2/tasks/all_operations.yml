@@ -51,8 +51,8 @@
 - name: Create registered domain with check mode enabled status
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == false
+      - not result.changed
+      - not result.failed
       - result.response is defined
       - result.response.name == domain_name
       - result.response.type == "PC"
@@ -79,8 +79,8 @@
 - name: Verify create fails without required attributes
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == true
+      - not result.changed
+      - result.failed
     fail_msg: "Create registered domain without required attributes should have failed"
     success_msg: "Create registered domain without required attributes failed as expected"
 
@@ -106,8 +106,8 @@
 - name: Verify create registered domain (live)
   ansible.builtin.assert:
     that:
-      - create_result.changed == true
-      - create_result.failed == false
+      - create_result.changed
+      - not create_result.failed
       - create_result.ext_id is defined
       - create_result.ext_id | length > 0
       - create_result.response.name == domain_name
@@ -132,8 +132,8 @@
 - name: Verify update registered domain with check mode is not changed
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == true or result.response is defined
+      - not result.changed
+      - result.failed or result.response is defined
     fail_msg: "Update registered domain with check mode enabled behaved unexpectedly"
     success_msg: "Update registered domain with check mode enabled passed"
 
@@ -155,14 +155,14 @@
 - name: Verify update registered domain (live)
   ansible.builtin.assert:
     that:
-      - update_result.changed == true
-      - update_result.failed == false
+      - update_result.changed
+      - not update_result.failed
       - update_result.response.dns_name == "pc-updated-" ~ random_name ~ ".example.com"
     fail_msg: "Update registered domain (live) failed"
     success_msg: "Update registered domain (live) passed"
   when:
     - create_result.ext_id is defined and create_result.ext_id | length > 0
-    - update_result.failed is defined and update_result.failed == false
+    - update_result.failed is defined and not update_result.failed
 
 - name: Idempotency check by updating registered domain with same values
   nutanix.ncp.ntnx_registered_domain_v2:
@@ -176,19 +176,19 @@
   ignore_errors: true
   when:
     - create_result.ext_id is defined and create_result.ext_id | length > 0
-    - update_result.failed is defined and update_result.failed == false
+    - update_result.failed is defined and not update_result.failed
 
 - name: Verify idempotency check
   ansible.builtin.assert:
     that:
-      - idempotency_result.changed == false
-      - idempotency_result.failed == false
+      - not idempotency_result.changed
+      - not idempotency_result.failed
       - idempotency_result.msg == "Nothing to change."
     fail_msg: "Idempotency check failed"
     success_msg: "Idempotency check passed"
   when:
     - create_result.ext_id is defined and create_result.ext_id | length > 0
-    - update_result.failed is defined and update_result.failed == false
+    - update_result.failed is defined and not update_result.failed
 
 ###########################################################
 # ACTION - REFRESH API CREDENTIALS
@@ -203,8 +203,8 @@
 - name: Verify refresh API credentials with check mode is not changed
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == false
+      - not result.changed
+      - not result.failed
       - result.msg is defined
     fail_msg: "Refresh API credentials with check mode enabled failed"
     success_msg: "Refresh API credentials with check mode enabled passed"
@@ -219,14 +219,14 @@
 - name: Verify refresh API credentials (live)
   ansible.builtin.assert:
     that:
-      - refresh_result.changed == true
-      - refresh_result.failed == false
+      - refresh_result.changed
+      - not refresh_result.failed
       - refresh_result.task_ext_id is defined
     fail_msg: "Refresh API credentials (live) failed"
     success_msg: "Refresh API credentials (live) passed"
   when:
     - create_result.ext_id is defined and create_result.ext_id | length > 0
-    - refresh_result.failed is defined and refresh_result.failed == false
+    - refresh_result.failed is defined and not refresh_result.failed
 
 ###########################################################
 # INFO - LIST and GET
@@ -239,8 +239,8 @@
 - name: Verify list all registered domains
   ansible.builtin.assert:
     that:
-      - list_all.changed == false
-      - list_all.failed == false
+      - not list_all.changed
+      - not list_all.failed
       - list_all.response is defined
     fail_msg: "List all registered domains failed"
     success_msg: "List all registered domains passed"
@@ -254,8 +254,8 @@
 - name: Verify list registered domains with limit
   ansible.builtin.assert:
     that:
-      - list_limit.changed == false
-      - list_limit.failed == false
+      - not list_limit.changed
+      - not list_limit.failed
       - (list_limit.response | length) <= 1
     fail_msg: "List registered domains with limit failed"
     success_msg: "List registered domains with limit passed"
@@ -269,8 +269,8 @@
 - name: Verify list registered domains with filter
   ansible.builtin.assert:
     that:
-      - list_filter.changed == false
-      - list_filter.failed == false
+      - not list_filter.changed
+      - not list_filter.failed
       - list_filter.response is defined
     fail_msg: "List registered domains with filter failed"
     success_msg: "List registered domains with filter passed"
@@ -284,8 +284,8 @@
 - name: Verify fetch_all returns all registered domains
   ansible.builtin.assert:
     that:
-      - list_fetch_all.changed == false
-      - list_fetch_all.failed == false
+      - not list_fetch_all.changed
+      - not list_fetch_all.failed
       - (list_fetch_all.response | length) == (list_fetch_all.total_available_results | int)
     fail_msg: "List all registered domains with fetch_all failed"
     success_msg: "List all registered domains with fetch_all passed"
@@ -300,15 +300,15 @@
 - name: Verify get registered domain by ext_id (live)
   ansible.builtin.assert:
     that:
-      - get_result.changed == false
-      - get_result.failed == false
+      - not get_result.changed
+      - not get_result.failed
       - get_result.ext_id == create_result.ext_id
       - get_result.response.ext_id == create_result.ext_id
     fail_msg: "Get registered domain by ext_id (live) failed"
     success_msg: "Get registered domain by ext_id (live) passed"
   when:
     - create_result.ext_id is defined and create_result.ext_id | length > 0
-    - get_result.failed is defined and get_result.failed == false
+    - get_result.failed is defined and not get_result.failed
 
 ###########################################################
 # NEGATIVE - GET with invalid ext_id
@@ -322,7 +322,7 @@
 - name: Verify get registered domain with invalid ext_id fails
   ansible.builtin.assert:
     that:
-      - result.failed == true
+      - result.failed
     fail_msg: "Get registered domain with invalid ext_id should have failed"
     success_msg: "Get registered domain with invalid ext_id failed as expected"
 
@@ -340,8 +340,8 @@
 - name: Verify delete registered domain with check mode enabled
   ansible.builtin.assert:
     that:
-      - result.changed == false
-      - result.failed == false
+      - not result.changed
+      - not result.failed
       - result.msg == "Registered domain with ext_id:89d47c5b-5b3d-4f5d-bbc0-ef205a2ae19e will be deleted."
     fail_msg: "Delete registered domain with check mode enabled failed"
     success_msg: "Delete registered domain with check mode enabled passed"
