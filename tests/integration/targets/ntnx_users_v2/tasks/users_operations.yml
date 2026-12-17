@@ -215,7 +215,6 @@
     middle_initial: "{{ random }}_middleinitial_1"
     email_id: "{{ random }}_1@email.com"
     locale: en-US
-    region: ansible-region
     status: ACTIVE
     is_force_reset_password_enabled: true
   register: result
