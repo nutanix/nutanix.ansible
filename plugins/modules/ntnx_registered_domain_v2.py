@@ -30,7 +30,7 @@ notes:
     - >-
       B(Delete a registered domain) -
       Required Roles: Internal Super Admin, Nutanix Central Admin, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
     state:
         description:
@@ -69,6 +69,43 @@ options:
             - The external ID of the domain.
             - Required for create operation.
         type: str
+    registration_state:
+        description:
+            - Indicates the state of domain registration.
+        type: str
+        choices:
+            - UNREGISTERED
+            - REGISTERING
+            - REGISTERED
+            - UNREGISTERING
+            - REGISTRATION_ERROR
+            - UNREGISTRATION_ERROR
+            - DRAFT
+    platform_data:
+        description:
+            - Platform data for the domain.
+        type: dict
+        suboptions:
+            connectivity_status:
+                description:
+                    - Domain connectivity status.
+                type: str
+            cluster_count:
+                description:
+                    - Number of clusters in the domain.
+                type: int
+            pc_version:
+                description:
+                    - PC Version of the domain.
+                type: str
+    api_credential_status:
+        description:
+            - API credentials status.
+        type: str
+        choices:
+            - VALID
+            - NEAR_EXPIRY
+            - EXPIRED
     credential_issuer:
         description:
             - The entity that issued the credentials for the domain to use as authentication for Nutanix central communication.
@@ -119,10 +156,12 @@ options:
                         description:
                             - API key which is used by Prism Central as authentication for Nutanix Central communication.
                         type: str
+                        required: true
                     key_id:
                         description:
                             - This is used by Prism Central to form authentication token for Nutanix Central communication.
                         type: str
+                        required: true
             tenant_ext_id:
                 description:
                     - The External ID of the tenant.
@@ -151,6 +190,12 @@ EXAMPLES = r"""
     dns_name: "pc.example.com"
     fqdn: "pc.example.com"
     location_ext_id: "8a114757-9f16-47a2-b172-2626943f7452"
+    registration_state: "REGISTERED"
+    api_credential_status: "VALID"
+    platform_data:
+      connectivity_status: "CONNECTED"
+      cluster_count: 1
+      pc_version: "7.5"
     credential_issuer: "https://nutanix-central.example.com/issuer"
     tunnel:
       provider: "IKAT"
@@ -300,8 +345,8 @@ warnings.filterwarnings("ignore", message="Unverified HTTPS request is being mad
 
 def get_module_spec():
     credentials_spec = dict(
-        api_key=dict(type="str", no_log=True),
-        key_id=dict(type="str"),
+        api_key=dict(type="str", required=True, no_log=True),
+        key_id=dict(type="str", required=True),
     )
 
     registration_config_spec = dict(
@@ -325,6 +370,12 @@ def get_module_spec():
         endpoint=dict(type="str"),
     )
 
+    platform_data_spec = dict(
+        connectivity_status=dict(type="str"),
+        cluster_count=dict(type="int"),
+        pc_version=dict(type="str"),
+    )
+
     module_args = dict(
         ext_id=dict(type="str"),
         name=dict(type="str"),
@@ -332,6 +383,29 @@ def get_module_spec():
         fqdn=dict(type="str"),
         location_ext_id=dict(type="str"),
         domain_ext_id=dict(type="str"),
+        registration_state=dict(
+            type="str",
+            choices=[
+                "UNREGISTERED",
+                "REGISTERING",
+                "REGISTERED",
+                "UNREGISTERING",
+                "REGISTRATION_ERROR",
+                "UNREGISTRATION_ERROR",
+                "DRAFT",
+            ],
+            obj=multidomain_sdk.RegistrationState,
+        ),
+        platform_data=dict(
+            type="dict",
+            options=platform_data_spec,
+            obj=multidomain_sdk.PlatformData,
+        ),
+        api_credential_status=dict(
+            type="str",
+            choices=["VALID", "NEAR_EXPIRY", "EXPIRED"],
+            obj=multidomain_sdk.ApiCredentialStatus,
+        ),
         credential_issuer=dict(type="str"),
         type=dict(
             type="str",
@@ -521,7 +595,6 @@ def run_module():
         "changed": False,
         "failed": False,
         "response": None,
-        "ext_id": None,
     }
 
     registered_domains = get_registered_domains_api_instance(module)

@@ -27,7 +27,7 @@ notes:
     - >-
       B(List all the registered domains) -
       Required Roles: Internal Super Admin, Nutanix Central Admin, Nutanix Central User, Super Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
     ext_id:
         description:

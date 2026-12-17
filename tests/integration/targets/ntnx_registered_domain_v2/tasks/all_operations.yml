@@ -27,6 +27,12 @@
     dns_name: "pc-check.example.com"
     fqdn: "pc-check.example.com"
     location_ext_id: "73737373-0000-0000-0000-000000000000"
+    registration_state: "REGISTERED"
+    api_credential_status: "VALID"
+    platform_data:
+      connectivity_status: "CONNECTED"
+      cluster_count: 1
+      pc_version: "7.5"
     credential_issuer: "https://nutanix-central.example.com/issuer"
     tunnel:
       provider: "IKAT"
@@ -52,6 +58,9 @@
       - result.response.type == "PC"
       - result.response.domain_ext_id == "83083083-0000-0000-0000-000000000000"
       - result.response.dns_name == "pc-check.example.com"
+      - result.response.registration_state == "REGISTERED"
+      - result.response.api_credential_status == "VALID"
+      - result.response.platform_data.cluster_count | int == 1
       - result.response.tunnel.provider == "IKAT"
       - result.response.registration_config.target_url == "https://nutanix-central.example.com"
     fail_msg: "Create registered domain with check mode enabled failed"
@@ -84,6 +93,7 @@
     name: "{{ domain_name }}"
     type: "PC"
     domain_ext_id: "83083083-0000-0000-0000-000000000000"
+    location_ext_id: "73737373-0000-0000-0000-000000000000"
     dns_name: "pc-{{ random_name }}.example.com"
   register: create_result
   ignore_errors: true

@@ -39,6 +39,12 @@
         dns_name: "pc.example.com"
         fqdn: "pc.example.com"
         location_ext_id: "{{ location_ext_id }}"
+        registration_state: "REGISTERED"
+        api_credential_status: "VALID"
+        platform_data:
+          connectivity_status: "CONNECTED"
+          cluster_count: 1
+          pc_version: "7.5"
         credential_issuer: "https://nutanix-central.example.com/issuer"
         tunnel:
           provider: "IKAT"
