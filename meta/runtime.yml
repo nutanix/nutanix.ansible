@@ -540,6 +540,7 @@ action_groups:
     - ntnx_legacy_vm_anti_affinity_policies_info_v2
     - ntnx_legacy_vm_anti_affinity_policies_v2
     - ntnx_lcm_images_info_v2
+    - ntnx_lcm_notification_v2
     - ntnx_security_configs_visibility_info_v2
     - ntnx_security_configs_visibility_v2
     - ntnx_approval_policies_info_v2
@@ -604,3 +605,5 @@ action_groups:
     - ntnx_object_storage_config_v2
     - ntnx_object_storage_configs_info_v2
     - ntnx_locations_info_v2
+    - ntnx_security_summary_v2
+    - ntnx_credential_v2
