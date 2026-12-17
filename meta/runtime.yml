@@ -597,3 +597,6 @@ action_groups:
     - ntnx_registered_domain_v2
     - ntnx_registered_domain_refresh_api_credentials_v2
     - ntnx_registered_domains_info_v2
+    - ntnx_local_domain_v2
+    - ntnx_local_domain_info_v2
+    - ntnx_locations_info_v2

@@ -9,7 +9,9 @@
 # 6. List NIC profiles with limit
 # 7. Share NIC profile with a project
 # 8. Unshare NIC profile from a project
-# 9. Delete NIC profile
+# 9. Associate host NIC with NIC profile
+# 10. Disassociate host NIC from NIC profile
+# 11. Delete NIC profile
 
 - name: NIC Profiles playbook
   hosts: localhost
@@ -26,6 +28,7 @@
         nic_profile_name: "nic_profile_name"
         nic_family: "15b3:101d"
         project_ext_id: "<project_ext_id>"
+        host_nic_ext_id: "<host_nic_ext_id>"
 
     - name: Create NIC profile with SRIOV capability
       nutanix.ncp.ntnx_nic_profiles_v2:
@@ -81,6 +84,20 @@
         project_reference:
           project_ext_id: "{{ project_ext_id }}"
       register: unshared_profile
+
+    - name: Associate host NIC with NIC profile
+      nutanix.ncp.ntnx_nic_profiles_association_v2:
+        state: present
+        ext_id: "{{ nic_profile_ext_id }}"
+        host_nic_ext_id: "{{ host_nic_ext_id }}"
+      register: associate_result
+
+    - name: Disassociate host NIC from NIC profile
+      nutanix.ncp.ntnx_nic_profiles_association_v2:
+        state: absent
+        ext_id: "{{ nic_profile_ext_id }}"
+        host_nic_ext_id: "{{ host_nic_ext_id }}"
+      register: disassociate_result
 
     - name: Delete NIC profile
       nutanix.ncp.ntnx_nic_profiles_v2:

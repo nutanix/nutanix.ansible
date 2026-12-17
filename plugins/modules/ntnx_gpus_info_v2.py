@@ -87,6 +87,7 @@ EXAMPLES = r"""
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     validate_certs: false
+    vm_ext_id: "9a1aa5ca-20ff-4703-672a-f41ad0a401b9"
     fetch_all: true
 """
 

@@ -131,3 +131,27 @@ def get_registered_domains_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_multidomain_py_client.RegisteredDomainsApi(api_client=api_client)
+
+
+def get_local_domain_api_instance(module):
+    """
+    This method will return local domain api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): LocalDomainApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_multidomain_py_client.LocalDomainApi(api_client=api_client)
+
+
+def get_locations_api_instance(module):
+    """
+    This method will return locations api instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): LocationsApi instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_multidomain_py_client.LocationsApi(api_client=api_client)

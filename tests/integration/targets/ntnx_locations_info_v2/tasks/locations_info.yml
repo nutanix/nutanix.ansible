@@ -1,0 +1,153 @@
+---
+- name: Start ntnx_locations_info_v2 tests
+  ansible.builtin.debug:
+    msg: "Starting ntnx_locations_info_v2 tests"
+
+#########################################################################
+# List all locations
+
+- name: List all locations
+  nutanix.ncp.ntnx_locations_info_v2:
+  register: all_locations
+  ignore_errors: true
+
+- name: Verify listing all locations
+  ansible.builtin.assert:
+    that:
+      - all_locations.changed == false
+      - all_locations.failed == false
+      - all_locations.response is defined
+      - all_locations.total_available_results is defined
+      - all_locations.total_available_results >= (all_locations.response | default([]) | length)
+    fail_msg: "Listing all locations failed"
+    success_msg: "Listing all locations passed"
+
+#########################################################################
+# Get a location using ext_id (only when at least one location exists)
+
+- name: Get location using ext_id
+  nutanix.ncp.ntnx_locations_info_v2:
+    ext_id: "{{ all_locations.response[0].ext_id }}"
+  register: location_by_ext_id
+  ignore_errors: true
+  when: (all_locations.response | default([]) | length) > 0
+
+- name: Verify getting location using ext_id
+  ansible.builtin.assert:
+    that:
+      - location_by_ext_id.changed == false
+      - location_by_ext_id.failed == false
+      - location_by_ext_id.response is defined
+      - location_by_ext_id.ext_id == all_locations.response[0].ext_id
+      - location_by_ext_id.response.ext_id == all_locations.response[0].ext_id
+    fail_msg: "Getting location using ext_id failed"
+    success_msg: "Getting location using ext_id passed"
+  when: (all_locations.response | default([]) | length) > 0
+
+#########################################################################
+# List locations with limit
+
+- name: List locations with limit
+  nutanix.ncp.ntnx_locations_info_v2:
+    limit: 1
+  register: limited_locations
+  ignore_errors: true
+  when: (all_locations.response | default([]) | length) > 0
+
+- name: Verify listing locations with limit
+  ansible.builtin.assert:
+    that:
+      - limited_locations.changed == false
+      - limited_locations.failed == false
+      - limited_locations.response is defined
+      - limited_locations.response | length == 1
+    fail_msg: "Listing locations with limit failed"
+    success_msg: "Listing locations with limit passed"
+  when: (all_locations.response | default([]) | length) > 0
+
+#########################################################################
+# List locations with filter (filter field from API docs: country)
+
+- name: List locations with filter on country
+  nutanix.ncp.ntnx_locations_info_v2:
+    filter: "country eq '{{ all_locations.response[0].country }}'"
+  register: filtered_locations
+  ignore_errors: true
+  when:
+    - (all_locations.response | default([]) | length) > 0
+    - all_locations.response[0].country is defined
+    - all_locations.response[0].country != None
+
+- name: Verify listing locations with filter on country
+  ansible.builtin.assert:
+    that:
+      - filtered_locations.changed == false
+      - filtered_locations.failed == false
+      - filtered_locations.response is defined
+      - filtered_locations.response | length > 0
+      - >-
+        filtered_locations.response
+        | map(attribute='country') | unique | list == [all_locations.response[0].country]
+    fail_msg: "Listing locations with filter on country failed"
+    success_msg: "Listing locations with filter on country passed"
+  when:
+    - (all_locations.response | default([]) | length) > 0
+    - all_locations.response[0].country is defined
+    - all_locations.response[0].country != None
+
+#########################################################################
+# List all locations with fetch_all
+
+- name: List all locations with fetch_all
+  nutanix.ncp.ntnx_locations_info_v2:
+    fetch_all: true
+  register: fetched_locations
+  ignore_errors: true
+
+- name: Verify listing all locations with fetch_all
+  ansible.builtin.assert:
+    that:
+      - fetched_locations.changed == false
+      - fetched_locations.failed == false
+      - fetched_locations.response is defined
+      - fetched_locations.total_available_results is defined
+      - (fetched_locations.response | default([]) | length) == (fetched_locations.total_available_results | int)
+    fail_msg: "Listing all locations with fetch_all failed"
+    success_msg: "Listing all locations with fetch_all passed"
+
+#########################################################################
+# Negative: get location using a non-existent ext_id
+
+- name: Get location using a non-existent ext_id
+  nutanix.ncp.ntnx_locations_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: invalid_location
+  ignore_errors: true
+
+- name: Verify getting location using a non-existent ext_id
+  ansible.builtin.assert:
+    that:
+      - invalid_location.changed == false
+      - invalid_location.failed == false
+      - invalid_location.response == {}
+      - invalid_location.msg == "Location with ext_id '00000000-0000-0000-0000-000000000000' not found"
+    fail_msg: "Negative get location using a non-existent ext_id failed"
+    success_msg: "Negative get location using a non-existent ext_id passed"
+
+#########################################################################
+# Negative: list locations with an invalid filter property
+
+- name: List locations with an invalid filter property
+  nutanix.ncp.ntnx_locations_info_v2:
+    filter: "invalid_property eq 'value'"
+  register: invalid_filter_result
+  ignore_errors: true
+
+- name: Verify listing locations with an invalid filter property
+  ansible.builtin.assert:
+    that:
+      - invalid_filter_result.changed == false
+      - invalid_filter_result.failed == true
+      - invalid_filter_result.msg == "Api Exception raised while fetching locations info"
+    fail_msg: "Negative list locations with an invalid filter property failed"
+    success_msg: "Negative list locations with an invalid filter property passed"
