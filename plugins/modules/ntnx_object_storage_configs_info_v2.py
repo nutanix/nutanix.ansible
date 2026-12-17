@@ -29,7 +29,7 @@ notes:
       B(List all the Object Storage Configs) -
       Required Roles: Account Owner, Administrator, Multidomain Admin, Multidomain Viewer, Prism Admin, Prism Viewer,
       Project Admin, Project Manager, Self-Service Admin (deprecated), Super Admin, Virtual Machine Admin
-    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multi_domain_management)"
+    - "Ref: U(https://developers.nutanix.com/api-reference?namespace=multidomain)"
 options:
   ext_id:
     description:
