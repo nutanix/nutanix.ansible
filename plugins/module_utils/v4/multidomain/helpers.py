@@ -107,3 +107,23 @@ def get_object_storage_config(module, api_instance, ext_id):
             exception=e,
             msg="Api Exception raised while fetching object storage config using ext_id",
         )
+
+
+def get_registered_domain(module, api_instance, ext_id):
+    """
+    Get registered domain by ext_id.
+    Args:
+        module: Ansible module
+        api_instance (object): RegisteredDomainsApi instance
+        ext_id (str): External ID of the registered domain
+    Returns:
+        registered_domain (object): RegisteredDomain data object
+    """
+    try:
+        return api_instance.get_registered_domain_by_id(extId=ext_id).data
+    except Exception as e:
+        raise_api_exception(
+            module=module,
+            exception=e,
+            msg="Api Exception raised while fetching registered domain using ext_id",
+        )
