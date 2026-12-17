@@ -160,13 +160,7 @@ def get_module_spec():
 
 def get_location_using_ext_id(module, locations, result):
     ext_id = module.params.get("ext_id")
-    sg = SpecGenerator(module)
-    kwargs, err = sg.get_info_spec(attr=module.params)
-    if err:
-        result["error"] = err
-        module.fail_json(msg="Failed generating locations info spec", **result)
-
-    kwargs["_filter"] = "extId eq '{0}'".format(ext_id)
+    kwargs = {"_filter": "extId eq '{0}'".format(ext_id)}
 
     try:
         resp = list_entities(
