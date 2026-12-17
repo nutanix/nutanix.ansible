@@ -1,0 +1,78 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create an external repository with an NFS location
+# 2. Update the external repository
+# 3. Get the external repository using ext_id
+# 4. List all external repositories
+# 5. List external repositories with a filter
+# 6. List external repositories with a limit
+# 7. List all external repositories with fetch_all
+# 8. Delete the external repository
+
+- name: External repositories CRUD playbook. Create, update, read and delete external repositories.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        nfs_server_ip: "10.44.76.100"
+        nfs_export_name: "/export/ansible"
+
+    - name: Create an external repository with an NFS location
+      nutanix.ncp.ntnx_external_repositories_v2:
+        state: present
+        name: external_repository_ansible
+        location:
+          nfs:
+            export_name: "{{ nfs_export_name }}"
+            addresses:
+              - address:
+                  ipv4:
+                    value: "{{ nfs_server_ip }}"
+                port: 2049
+      register: created
+
+    # Only the repository name can be modified after creation; the location is immutable.
+    - name: Update the external repository
+      nutanix.ncp.ntnx_external_repositories_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: external_repository_ansible_updated
+      register: updated
+
+    - name: Get the external repository using ext_id
+      nutanix.ncp.ntnx_external_repositories_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: fetched
+
+    - name: List all external repositories
+      nutanix.ncp.ntnx_external_repositories_info_v2:
+      register: all_repositories
+
+    - name: List external repositories with a filter
+      nutanix.ncp.ntnx_external_repositories_info_v2:
+        filter: "name eq 'external_repository_ansible_updated'"
+      register: filtered_repositories
+
+    - name: List external repositories with a limit
+      nutanix.ncp.ntnx_external_repositories_info_v2:
+        limit: 1
+      register: limited_repositories
+
+    - name: List all external repositories with fetch_all
+      nutanix.ncp.ntnx_external_repositories_info_v2:
+        fetch_all: true
+      register: all_repositories_fetched
+
+    - name: Delete the external repository
+      nutanix.ncp.ntnx_external_repositories_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted
