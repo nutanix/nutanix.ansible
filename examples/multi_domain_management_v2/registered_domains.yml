@@ -78,10 +78,6 @@
         ext_id: "{{ updated.ext_id }}"
       register: info
 
-    - name: Print registered domain details
-      ansible.builtin.debug:
-        msg: "{{ info }}"
-
     - name: List all registered domains
       nutanix.ncp.ntnx_registered_domains_info_v2:
       register: list_all
