@@ -78,7 +78,28 @@
     success_msg: Welcome banner get after update matched expected values
 
 ########################################################################
-# 4. Update with content only and assert
+# 4. Idempotency — re-apply the same content and is_enabled
+########################################################################
+- name: Update welcome banner with same content and is_enabled (idempotency)
+  nutanix.ncp.ntnx_iam_welcome_banner_v2:
+    state: present
+    content: "{{ banner_content_1 }}"
+    is_enabled: true
+  register: result
+  ignore_errors: true
+
+- name: Status of welcome banner idempotency
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.skipped == true
+      - result.msg == "Nothing to change."
+    fail_msg: Welcome banner idempotency check failed
+    success_msg: Welcome banner idempotency check passed
+
+########################################################################
+# 5. Update with content only and assert
 ########################################################################
 - name: Update welcome banner with content only
   nutanix.ncp.ntnx_iam_welcome_banner_v2:
@@ -98,7 +119,7 @@
     success_msg: Welcome banner updated with content only successfully
 
 ########################################################################
-# 5. Get and assert
+# 6. Get and assert
 ########################################################################
 - name: Get welcome banner after content-only update
   nutanix.ncp.ntnx_iam_welcome_banner_info_v2:
@@ -116,7 +137,7 @@
     success_msg: Welcome banner get after content-only update matched expected values
 
 ########################################################################
-# 6. Update with is_enabled only (false) and assert
+# 7. Update with is_enabled only (false) and assert
 ########################################################################
 - name: Update welcome banner with is_enabled false only
   nutanix.ncp.ntnx_iam_welcome_banner_v2:

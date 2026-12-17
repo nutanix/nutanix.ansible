@@ -41,6 +41,7 @@ options:
       - Flag to denote whether the welcome banner is enabled or not.
     type: bool
     required: false
+    default: true
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_operations_v2
@@ -93,6 +94,12 @@ changed:
   type: bool
   sample: true
 
+skipped:
+  description: This indicates whether the task was skipped.
+  returned: when module is idempotent
+  type: bool
+  sample: false
+
 error:
   description: This indicates the error message if any error occurred.
   returned: When an error occurs
@@ -106,12 +113,11 @@ failed:
 
 msg:
   description: This indicates the message if any message occurred.
-  returned: When there is an error or in check mode operation
+  returned: When there is an error, module is idempotent or check mode
   type: str
   sample: "Api Exception raised while updating the welcome banner"
 """
 
-import traceback  # noqa: E402
 import warnings  # noqa: E402
 from copy import deepcopy  # noqa: E402
 
@@ -130,17 +136,6 @@ from ..module_utils.v4.utils import (  # noqa: E402
     strip_internal_attributes,
 )
 
-SDK_IMP_ERROR = None
-try:
-    import ntnx_iam_py_client as identity_and_access_management_sdk  # noqa: E402
-except ImportError:
-
-    from ..module_utils.v4.sdk_mock import (  # noqa: E402
-        mock_sdk as identity_and_access_management_sdk,
-    )
-
-    SDK_IMP_ERROR = traceback.format_exc()
-
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
 
@@ -149,14 +144,20 @@ def get_module_spec():
     module_args = dict(
         state=dict(type="str", choices=["present"], default="present"),
         content=dict(type="str"),
-        is_enabled=dict(type="bool"),
+        is_enabled=dict(type="bool", default=True),
     )
     return module_args
 
 
+def check_welcome_banner_idempotency(old_spec, update_spec):
+    old_spec = strip_internal_attributes(old_spec.to_dict())
+    update_spec = strip_internal_attributes(update_spec.to_dict())
+    return old_spec == update_spec
+
+
 def update_welcome_banner(module, result, api_instance):
-    current = get_welcome_banner(module, api_instance)
-    etag = get_etag(data=current)
+    current_spec = get_welcome_banner(module, api_instance)
+    etag = get_etag(data=current_spec)
     if not etag:
         return module.fail_json(
             msg="Unable to fetch etag for updating the welcome banner", **result
@@ -165,8 +166,7 @@ def update_welcome_banner(module, result, api_instance):
     kwargs = {"if_match": etag}
 
     sg = SpecGenerator(module)
-    default_spec = identity_and_access_management_sdk.WelcomeBanner()
-    update_spec, err = sg.generate_spec(obj=deepcopy(default_spec))
+    update_spec, err = sg.generate_spec(obj=deepcopy(current_spec))
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating welcome banner update spec", **result)
@@ -174,6 +174,10 @@ def update_welcome_banner(module, result, api_instance):
     if module.check_mode:
         result["response"] = strip_internal_attributes(update_spec.to_dict())
         return
+
+    if check_welcome_banner_idempotency(current_spec, update_spec):
+        result["skipped"] = True
+        module.exit_json(msg="Nothing to change.", **result)
 
     resp = None
     try:
@@ -194,12 +198,6 @@ def run_module():
         argument_spec=get_module_spec(),
         supports_check_mode=True,
     )
-    if SDK_IMP_ERROR:
-        module.fail_json(
-            msg=missing_required_lib("ntnx_iam_py_client"),
-            exception=SDK_IMP_ERROR,
-        )
-
     remove_param_with_none_value(module.params)
     result = {
         "changed": False,
