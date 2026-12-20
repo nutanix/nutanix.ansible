@@ -138,7 +138,7 @@ options:
       name:
         description:
           - Name of the rule.
-          - Mandatory for C(FLEX) rules.
+          - Required for C(FLEX) rules.
         required: false
         type: str
       description:
@@ -275,10 +275,12 @@ options:
                     description:
                       - The value of the source subnet.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the source subnet.
                     type: int
+                    default: 32
               src_ipv6_subnet:
                 description:
                   - An unique address that identifies a device on the internet or a local network in IPv6 format.
@@ -288,10 +290,12 @@ options:
                     description:
                       - The IPv6 address of the host.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the network to which this host IPv6 address belongs.
                     type: int
+                    default: 128
               dest_subnet:
                 description:
                   - The destination subnet/IP specification.
@@ -301,10 +305,12 @@ options:
                     description:
                       - The value of the destination subnet.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the destination subnet.
                     type: int
+                    default: 32
               dest_ipv6_subnet:
                 description:
                   - An unique address that identifies a device on the internet or a local network in IPv6 format.
@@ -314,10 +320,12 @@ options:
                     description:
                       - The IPv6 address of the host.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the network to which this host IPv6 address belongs.
                     type: int
+                    default: 128
               src_address_group_references:
                 description:
                   - A list of address group references.
@@ -349,10 +357,12 @@ options:
                     description:
                       - The start port of the TCP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the TCP service.
                     type: int
+                    required: true
               udp_services:
                 description:
                   - The list of UDP services.
@@ -363,10 +373,12 @@ options:
                     description:
                       - The start port of the UDP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the UDP service.
                     type: int
+                    required: true
               icmp_services:
                 description:
                   - Icmp Type Code List.
@@ -377,6 +389,7 @@ options:
                     description:
                       - Icmp service All Allowed.
                     type: bool
+                    default: false
                   type:
                     description:
                       - Icmp service Type. Ignore this field if Type has to be ANY.
@@ -395,6 +408,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -462,10 +476,12 @@ options:
                     description:
                       - The start port of the TCP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the TCP service.
                     type: int
+                    required: true
               udp_services:
                 description:
                   - The list of UDP services.
@@ -476,10 +492,12 @@ options:
                     description:
                       - The start port of the UDP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the UDP service.
                     type: int
+                    required: true
               icmp_services:
                 description:
                   - Icmp Type Code List.
@@ -490,6 +508,7 @@ options:
                     description:
                       - Icmp service All Allowed.
                     type: bool
+                    default: false
                   type:
                     description:
                       - Icmp service Type. Ignore this field if Type has to be ANY.
@@ -508,6 +527,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -585,10 +605,12 @@ options:
                 description:
                   - Indicates whether the flex rule should consider all possible sources.
                 type: bool
+                default: false
               should_allow_any_dst:
                 description:
                   - Indicates whether the flex rule should consider all possible destinations.
                 type: bool
+                default: false
               src_entity_group_references:
                 description:
                   - External identifiers of the entity groups belonging to the source group.
@@ -607,9 +629,11 @@ options:
                   value:
                     description: The IPv4 address.
                     type: str
+                    required: true
                   prefix_length:
                     description: The prefix length.
                     type: int
+                    default: 32
               dest_subnet:
                 description:
                   - Destination IPv4 subnet.
@@ -618,9 +642,11 @@ options:
                   value:
                     description: The IPv4 address.
                     type: str
+                    required: true
                   prefix_length:
                     description: The prefix length.
                     type: int
+                    default: 32
               service_group_references:
                 description:
                   - A list of service group references.
@@ -639,9 +665,11 @@ options:
                   start_port:
                     description: The start port of the TCP service.
                     type: int
+                    required: true
                   end_port:
                     description: The end port of the TCP service.
                     type: int
+                    required: true
               udp_services:
                 description:
                   - The list of UDP services.
@@ -651,9 +679,11 @@ options:
                   start_port:
                     description: The start port of the UDP service.
                     type: int
+                    required: true
                   end_port:
                     description: The end port of the UDP service.
                     type: int
+                    required: true
               icmp_services:
                 description:
                   - ICMP Type Code List.
@@ -664,6 +694,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -682,6 +713,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -1018,19 +1050,24 @@ def get_module_spec():
     }
 
     icmp_service_spec = dict(
-        is_all_allowed=dict(type="bool"),
+        is_all_allowed=dict(type="bool", default=False),
         type=dict(type="int"),
         code=dict(type="int"),
     )
 
     range_spec = dict(
-        start_port=dict(type="int"),
-        end_port=dict(type="int"),
+        start_port=dict(type="int", required=True),
+        end_port=dict(type="int", required=True),
+    )
+
+    ipv6_address_sub_spec = dict(
+        value=dict(type="str", required=True),
+        prefix_length=dict(type="int", default=128),
     )
 
     ip_address_sub_spec = dict(
-        value=dict(type="str"),
-        prefix_length=dict(type="int"),
+        value=dict(type="str", required=True),
+        prefix_length=dict(type="int", default=32),
     )
 
     isolation_rule_spec = dict(
@@ -1059,13 +1096,13 @@ def get_module_spec():
             type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
         ),
         src_ipv6_subnet=dict(
-            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv6Address
+            type="dict", options=ipv6_address_sub_spec, obj=mic_sdk.IPv6Address
         ),
         dest_subnet=dict(
             type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
         ),
         dest_ipv6_subnet=dict(
-            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv6Address
+            type="dict", options=ipv6_address_sub_spec, obj=mic_sdk.IPv6Address
         ),
         src_address_group_references=dict(type="list", elements="str"),
         dest_address_group_references=dict(type="list", elements="str"),
@@ -1167,8 +1204,8 @@ def get_module_spec():
     )
 
     flex_rule_spec = dict(
-        should_allow_any_src=dict(type="bool"),
-        should_allow_any_dst=dict(type="bool"),
+        should_allow_any_src=dict(type="bool", default=False),
+        should_allow_any_dst=dict(type="bool", default=False),
         src_entity_group_references=dict(type="list", elements="str"),
         dest_entity_group_references=dict(type="list", elements="str"),
         src_subnet=dict(
