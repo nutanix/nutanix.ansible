@@ -71,7 +71,7 @@ EXAMPLES = r"""
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     validate_certs: false
-    expand: volumeGroupStats
+    expand: "volumeGroupStats($select=*)"
 
 - name: List all volume groups with fetch_all
   nutanix.ncp.ntnx_volume_groups_info_v2:

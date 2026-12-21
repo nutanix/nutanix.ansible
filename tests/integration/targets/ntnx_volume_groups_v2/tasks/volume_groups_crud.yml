@@ -419,7 +419,7 @@
 
 - name: Fetch volume groups with expand volumeGroupStats
   nutanix.ncp.ntnx_volume_groups_info_v2:
-    expand: volumeGroupStats
+    expand: "volumeGroupStats($select=*)"
   register: result
   ignore_errors: true
 
