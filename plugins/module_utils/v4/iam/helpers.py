@@ -228,6 +228,7 @@ def get_certificate_auth_provider(module, api_instance, ext_id):
             msg="Api Exception raised while fetching certificate authentication provider info",
         )
 
+
 def get_welcome_banner(module, api_instance):
     """
     This method will return the welcome banner configuration.
