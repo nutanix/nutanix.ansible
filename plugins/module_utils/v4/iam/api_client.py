@@ -202,3 +202,29 @@ def get_registered_client_api_instance(module):
     """
     api_client = get_api_client(module)
     return ntnx_iam_py_client.ClientsApi(api_client=api_client)
+
+
+def get_login_providers_api_instance(module):
+    """
+    This method will return LoginProvidersApi instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): Login providers api instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_iam_py_client.LoginProvidersApi(api_client=api_client)
+
+
+def get_certificate_auth_provider_api_instance(module):
+    """
+    This method will return CertAuthProvidersApi instance.
+    Args:
+        module (object): Ansible module object
+    Returns:
+        api_instance (object): Certificate authentication provider api instance
+    """
+    api_client = get_api_client(module)
+    return ntnx_iam_py_client.CertificateAuthenticationProvidersApi(
+        api_client=api_client
+    )
