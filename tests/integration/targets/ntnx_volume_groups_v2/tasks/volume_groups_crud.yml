@@ -420,10 +420,6 @@
 - name: Fetch volume groups with expand volumeGroupStats
   nutanix.ncp.ntnx_volume_groups_info_v2:
     expand: volumeGroupStats
-    start_time: "{{ vg_stats_start_time }}"
-    end_time: "{{ vg_stats_end_time }}"
-    sampling_interval: 30
-    stat_type: AVG
   register: result
   ignore_errors: true
 
