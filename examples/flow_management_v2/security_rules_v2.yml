@@ -84,6 +84,7 @@
         name: "{{ security_rule_name }}_flex"
         description: Ansible created FLEX rule
         type: WORKLOAD
+        priority: 10
         policy_state: ENFORCE
         scope: ALL_VLAN
         rules:
@@ -96,6 +97,7 @@
                 should_allow_any_src: true
                 should_allow_any_dst: true
                 is_all_protocol_allowed: true
+                priority: 10
       register: result
       ignore_errors: true
 

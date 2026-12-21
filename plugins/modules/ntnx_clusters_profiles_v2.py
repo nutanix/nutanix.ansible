@@ -768,6 +768,10 @@ EXAMPLES = r"""
     pulse_status:
       is_enabled: false
       pii_scrubbing_level: "DEFAULT"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: true
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage: 80
   register: result
 
 - name: Update cluster profile

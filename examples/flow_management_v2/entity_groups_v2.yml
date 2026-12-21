@@ -24,6 +24,7 @@
       ansible.builtin.set_fact:
         entity_group_name: "ansible_entity_group"
         entity_group_description: "ansible_entity_group_description"
+        project_ext_id: "83083083-0000-0000-0000-000000000000"
         category_ext_ids:
           - "00062ffc-95ad-19e9-185b-ac1f6b6f97a3"
           - "00062ffc-95ad-19e9-185b-ac1f6b6f97a4"
@@ -33,6 +34,7 @@
         state: present
         name: "{{ entity_group_name }}"
         description: "{{ entity_group_description }}"
+        project_ext_id: "{{ project_ext_id }}"
         allowed_config:
           entities:
             - select_by: CATEGORY_EXT_ID
