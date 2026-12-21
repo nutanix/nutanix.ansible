@@ -503,6 +503,25 @@ def get_module_spec():
             required=True,
         ),
         nexthop_reference=dict(type="str"),
+        nexthop_ip_address=dict(
+            type="dict", options=ip_address_spec, obj=net_sdk.IPAddress
+        ),
+    )
+
+    nexthops_spec = dict(
+        nexthop_type=dict(
+            type="str",
+            choices=[
+                "IP_ADDRESS",
+                "DIRECT_CONNECT_VIF",
+                "LOCAL_SUBNET",
+                "EXTERNAL_SUBNET",
+                "VPN_CONNECTION",
+            ],
+            obj=net_sdk.NexthopType,
+            required=True,
+        ),
+        nexthop_reference=dict(type="str"),
     )
 
     module_args = dict(
@@ -517,7 +536,7 @@ def get_module_spec():
         nexthops=dict(
             type="list",
             elements="dict",
-            options=nexthop_spec,
+            options=nexthops_spec,
             obj=net_sdk.Nexthop,
         ),
         route_table_ext_id=dict(type="str", required=True),
