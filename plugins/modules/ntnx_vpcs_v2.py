@@ -355,7 +355,7 @@ options:
               - Slice from the pod network CIDR that is allocated to each node.
               - Must be between 8 and 32. Default in the API is 24.
             type: int
-
+            default: 24
 extends_documentation_fragment:
       - nutanix.ncp.ntnx_credentials
       - nutanix.ncp.ntnx_operations_v2
@@ -656,7 +656,7 @@ def get_module_spec():
 
     pod_network_spec = dict(
         cidr=dict(type="dict", options=ip_subnet_spec, obj=net_sdk.IPSubnet),
-        host_slice=dict(type="int"),
+        host_slice=dict(type="int", default=24),
     )
 
     kubernetes_cluster_spec = dict(

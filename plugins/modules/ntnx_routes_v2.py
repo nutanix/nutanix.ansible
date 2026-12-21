@@ -243,39 +243,6 @@ options:
         description:
           - Reference to the nexthop.
         type: str
-      nexthop_ip_address:
-        description:
-          - IP address of the nexthop.
-        type: dict
-        suboptions:
-          ipv4:
-            description:
-              - IPv4 address.
-            type: dict
-            suboptions:
-              value:
-                description:
-                  - IPv4 address.
-                type: str
-                required: true
-              prefix_length:
-                description:
-                  - Prefix length of the subnet.
-                type: int
-          ipv6:
-            description:
-              - IPv6 address.
-            type: dict
-            suboptions:
-              value:
-                description:
-                  - IPv6 address.
-                type: str
-                required: true
-              prefix_length:
-                description:
-                  - Prefix length of the subnet.
-                type: int
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_operations_v2
@@ -334,10 +301,6 @@ EXAMPLES = r"""
     nexthops:
       - nexthop_type: "EXTERNAL_SUBNET"
         nexthop_reference: "5e98d574-c54c-4775-9f7a-8ebb2bc77d2c"
-      - nexthop_type: "IP_ADDRESS"
-        nexthop_ip_address:
-          ipv4:
-            value: "10.0.0.254"
   register: result
 
 - name: Update route
@@ -540,9 +503,6 @@ def get_module_spec():
             required=True,
         ),
         nexthop_reference=dict(type="str"),
-        nexthop_ip_address=dict(
-            type="dict", options=ip_address_spec, obj=net_sdk.IPAddress
-        ),
     )
 
     module_args = dict(
