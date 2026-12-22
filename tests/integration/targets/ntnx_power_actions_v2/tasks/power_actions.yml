@@ -27,7 +27,7 @@
     disks:
       - backing_info:
           vm_disk:
-            disk_size_bytes: 4294967296
+            disk_size_bytes: 21474836480
             data_source:
               reference:
                 image_reference:
