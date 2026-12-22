@@ -4,7 +4,7 @@
 # External NAT uses underlay VLAN 206 / 10.44.3.224/27 (distinct from prepare_env 10.44.3.192/27).
 wrong_ext_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 gw_ext_nat:
-  vlan_id: 206
+  vlan_id: 103
   network_ip: "10.44.3.224"
   network_prefix: 27
   gateway_ip: "10.44.3.225"
