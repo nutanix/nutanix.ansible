@@ -15,17 +15,15 @@
   ansible.builtin.set_fact:
     prefix_name: ansible_test
 
-- name: Set command split for resetting cluster username and password
+- name: Set command for pre-create cluster status check
   ansible.builtin.set_fact:
     pe_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
     cluster_status: /usr/local/nutanix/cluster/bin/cluster status
 
-- name: Set command for resetting cluster username and password
+- name: Set cluster status command
   ansible.builtin.set_fact:
-    reset_command: '{{ pe_ssh_cmd }} "{{ reset_username_password }}"'
     cluster_status_command: '{{ pe_ssh_cmd }} "{{ cluster_status }}"'
 
 - name: List all clusters to get prism central external ID
@@ -268,7 +266,7 @@
 
 - name: Wait for PE admin password synchronization
   ansible.builtin.pause:
-    seconds: "{{ [pe_password_sync_wait_seconds | default(30) | int, 180] | min }}"
+    seconds: 60
   when: pe_password_change is succeeded
 
 - name: Validate PE admin password_for_tests
