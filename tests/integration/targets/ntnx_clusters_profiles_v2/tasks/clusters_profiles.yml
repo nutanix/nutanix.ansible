@@ -486,7 +486,9 @@
     rebuild_reservation_config:
       is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
     resilient_capacity_warning_threshold_config:
-      resilient_capacity_warning_threshold_percentage: "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}"
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -1049,7 +1051,9 @@
     rebuild_reservation_config:
       is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
     resilient_capacity_warning_threshold_config:
-      resilient_capacity_warning_threshold_percentage: "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}"
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -1198,7 +1202,9 @@
     rebuild_reservation_config:
       is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
     resilient_capacity_warning_threshold_config:
-      resilient_capacity_warning_threshold_percentage: "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}"
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
