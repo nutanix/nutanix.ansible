@@ -943,7 +943,9 @@
     rebuild_reservation_config:
       is_rebuild_reservation_enabled: "{{ cluster_profiles[1].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
     resilient_capacity_warning_threshold_config:
-      resilient_capacity_warning_threshold_percentage: "{{ cluster_profiles[1].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}"
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[1].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
