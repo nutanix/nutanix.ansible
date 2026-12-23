@@ -527,7 +527,10 @@ from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import env_fallback, missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 from ..module_utils.v4.data_policies.api_client import (  # noqa: E402
@@ -727,21 +730,15 @@ def create_protection_policy(module, protection_policies, result):
 
 
 def check_for_idempotency(old_spec, update_spec):
-
-    if len(old_spec.get("replication_configurations", [])) != len(
-        update_spec.get("replication_configurations", [])
-    ):
-        return False
-    for i in range(len(old_spec.get("replication_configurations", []))):
-        old_spec.get("replication_configurations", [])[i].get("schedule", {}).pop(
-            "schedule_ext_id", None
-        )
-        update_spec.get("replication_configurations", [])[i].get("schedule", {}).pop(
-            "schedule_ext_id", None
-        )
-    if old_spec != update_spec:
-        return False
-    return True
+    # SpecGenerator rebuilds nested lists from module params, so GET-only fields
+    # (e.g. project_ext_id on locations, schedule_ext_id on schedules) would
+    # otherwise make every update look like a change. Length-check first —
+    # strip_extra_attrs can false-equal lists when lengths differ.
+    for key in ("replication_configurations", "replication_locations"):
+        if len(old_spec.get(key) or []) != len(update_spec.get(key) or []):
+            return False
+    strip_extra_attrs(old_spec, update_spec)
+    return old_spec == update_spec
 
 
 def update_protection_policy(module, protection_policies, result):
