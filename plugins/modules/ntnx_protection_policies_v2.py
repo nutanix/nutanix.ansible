@@ -730,13 +730,11 @@ def create_protection_policy(module, protection_policies, result):
 
 
 def check_for_idempotency(old_spec, update_spec):
-    # SpecGenerator rebuilds nested lists from module params, so GET-only fields
-    # (e.g. project_ext_id on locations, schedule_ext_id on schedules) would
-    # otherwise make every update look like a change. Length-check first —
-    # strip_extra_attrs can false-equal lists when lengths differ.
     for key in ("replication_configurations", "replication_locations"):
         if len(old_spec.get(key) or []) != len(update_spec.get(key) or []):
             return False
+    remove_param_with_none_value(old_spec)
+    remove_param_with_none_value(update_spec)
     strip_extra_attrs(old_spec, update_spec)
     return old_spec == update_spec
 

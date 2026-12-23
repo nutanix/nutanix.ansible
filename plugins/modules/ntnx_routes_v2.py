@@ -415,7 +415,10 @@ from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 from ..module_utils.v4.network.api_client import (  # noqa: E402
@@ -614,7 +617,17 @@ def create_route_table(module, route_api_instance, result):
 
 
 def check_idempotency(current_spec, update_spec):
-    return current_spec == update_spec
+    # nexthops list is rebuilt from module params (without GET-only fields like
+    # nexthop_name / nexthop_ip_address). Drop nulls from rebuilt SDK objects,
+    # then strip GET-only keys. Length-check before strip_extra_attrs.
+    old = strip_internal_attributes(current_spec.to_dict())
+    new = strip_internal_attributes(update_spec.to_dict())
+    if len(old.get("nexthops") or []) != len(new.get("nexthops") or []):
+        return False
+    remove_param_with_none_value(old)
+    remove_param_with_none_value(new)
+    strip_extra_attrs(old, new)
+    return old == new
 
 
 def update_route_table(module, route_api_instance, result):
