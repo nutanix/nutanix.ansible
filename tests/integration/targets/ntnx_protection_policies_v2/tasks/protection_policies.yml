@@ -51,27 +51,26 @@
   ansible.builtin.set_fact:
     prefix_name: ansible_test
 
-- name: Set SSH and firewall commands for PE clusters
-  ansible.builtin.set_fact:
-    pe1_ssh_cmd: sshpass -p '{{ pe_ssh_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null {{ pe_ssh_username }}@{{ ip_pe }}
-    pe2_ssh_cmd:
-      sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
-      {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    cluster_status: /usr/local/nutanix/cluster/bin/cluster status
-    modify_firewall_cmd_cluster1: >
-      /usr/local/nutanix/cluster/bin/modify_firewall -f -r
-      {{ clusters[0].nodes[0].cvm_ip }},{{ clusters[0].network.virtual_ip }} -p
-      {{ firewall_ports[0] }},{{ firewall_ports[1] }},{{ firewall_ports[2] }},{{ firewall_ports[3] }},{{ firewall_ports[4] }} -i eth0
-    modify_firewall_cmd_cluster2: >
-      /usr/local/nutanix/cluster/bin/modify_firewall -f -r
-      {{ ip_pe }},{{ virtual_ip_pe }} -p
-      {{ firewall_ports[0] }},{{ firewall_ports[1] }},{{ firewall_ports[2] }},{{ firewall_ports[3] }},{{ firewall_ports[4] }} -i eth0
-
 - name: Set cluster status and firewall commands
   ansible.builtin.set_fact:
-    cluster_status_command: '{{ pe2_ssh_cmd }} "{{ cluster_status }}"'
-    modify_firewall_command_cluster1: '{{ pe1_ssh_cmd }} "{{ modify_firewall_cmd_cluster1 }}"'
-    modify_firewall_command_cluster2: '{{ pe2_ssh_cmd }} "{{ modify_firewall_cmd_cluster2 }}"'
+    # Pre-create status check still uses nutanix SSH on the unconfigured node.
+    cluster_status_command: >-
+      sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+      {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
+      "/usr/local/nutanix/cluster/bin/cluster status"
+    modify_firewall_command_cluster1: >-
+      sshpass -p '{{ pe_ssh_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+      {{ pe_ssh_username }}@{{ ip_pe }}
+      "/usr/local/nutanix/cluster/bin/modify_firewall -f -r
+      {{ clusters[0].nodes[0].cvm_ip }},{{ clusters[0].network.virtual_ip }} -p
+      {{ firewall_ports[0] }},{{ firewall_ports[1] }},{{ firewall_ports[2] }},{{ firewall_ports[3] }},{{ firewall_ports[4] }} -i eth0"
+    # Post-create ops must use admin; nutanix SSH is restricted after PE create/bootstrap.
+    modify_firewall_command_cluster2: >-
+      sshpass -p '{{ password_for_tests }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+      {{ username_for_tests }}@{{ clusters[0].nodes[0].cvm_ip }}
+      "/usr/local/nutanix/cluster/bin/modify_firewall -f -r
+      {{ ip_pe }},{{ virtual_ip_pe }} -p
+      {{ firewall_ports[0] }},{{ firewall_ports[1] }},{{ firewall_ports[2] }},{{ firewall_ports[3] }},{{ firewall_ports[4] }} -i eth0"
 
 - name: Set ansible keys and values
   ansible.builtin.set_fact:
