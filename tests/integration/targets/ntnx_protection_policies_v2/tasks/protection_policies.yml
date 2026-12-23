@@ -51,13 +51,12 @@
   ansible.builtin.set_fact:
     prefix_name: ansible_test
 
-- name: Set command split for resetting cluster username and password
+- name: Set SSH and firewall commands for PE clusters
   ansible.builtin.set_fact:
     pe1_ssh_cmd: sshpass -p '{{ pe_ssh_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null {{ pe_ssh_username }}@{{ ip_pe }}
     pe2_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
     cluster_status: /usr/local/nutanix/cluster/bin/cluster status
     modify_firewall_cmd_cluster1: >
       /usr/local/nutanix/cluster/bin/modify_firewall -f -r
@@ -68,9 +67,8 @@
       {{ ip_pe }},{{ virtual_ip_pe }} -p
       {{ firewall_ports[0] }},{{ firewall_ports[1] }},{{ firewall_ports[2] }},{{ firewall_ports[3] }},{{ firewall_ports[4] }} -i eth0
 
-- name: Set command for resetting cluster username and password
+- name: Set cluster status and firewall commands
   ansible.builtin.set_fact:
-    reset_command: '{{ pe2_ssh_cmd }} "{{ reset_username_password }}"'
     cluster_status_command: '{{ pe2_ssh_cmd }} "{{ cluster_status }}"'
     modify_firewall_command_cluster1: '{{ pe1_ssh_cmd }} "{{ modify_firewall_cmd_cluster1 }}"'
     modify_firewall_command_cluster2: '{{ pe2_ssh_cmd }} "{{ modify_firewall_cmd_cluster2 }}"'
@@ -205,12 +203,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
-  no_log: true
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Run PE PC registration
   nutanix.ncp.ntnx_pc_registration_v2:
