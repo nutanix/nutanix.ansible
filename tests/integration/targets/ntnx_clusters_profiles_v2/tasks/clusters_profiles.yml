@@ -15,17 +15,15 @@
   ansible.builtin.set_fact:
     prefix_name: ansible_test
 
-- name: Set command split for resetting cluster username and password
+- name: Set command for pre-create cluster status check
   ansible.builtin.set_fact:
     pe_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
     cluster_status: /usr/local/nutanix/cluster/bin/cluster status
 
-- name: Set command for resetting cluster username and password
+- name: Set cluster status command
   ansible.builtin.set_fact:
-    reset_command: '{{ pe_ssh_cmd }} "{{ reset_username_password }}"'
     cluster_status_command: '{{ pe_ssh_cmd }} "{{ cluster_status }}"'
 
 - name: List all clusters to get prism central external ID
@@ -168,11 +166,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Run PE PC registration
   nutanix.ncp.ntnx_pc_registration_v2:
@@ -251,6 +246,8 @@
     description: "Cluster profile description"
     allowed_overrides:
       - "NTP_SERVER_CONFIG"
+      - "REBUILD_RESERVATION_CONFIG"
+      - "RESILIENT_CAPACITY_WARNING_THRESHOLD_CONFIG"
     name_server_ip_list:
       - ipv4:
           value: "240.29.254.170"
@@ -275,6 +272,10 @@
         encryption_algorithm: "SHA256"
         encryption_key: "0x9f8e7d6c5b4a"
         encryption_key_id: 1
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: true
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage: 80
     smtp_server:
       email_address: "email@example.com"
       server:
@@ -397,6 +398,11 @@
       - result.response.rsyslog_server_list[0].modules[1].should_log_monitor_files == false
       - result.response.pulse_status.is_enabled == true
       - result.response.pulse_status.pii_scrubbing_level == "DEFAULT"
+      - result.response.allowed_overrides[0] == "NTP_SERVER_CONFIG"
+      - result.response.allowed_overrides[1] == "REBUILD_RESERVATION_CONFIG"
+      - result.response.allowed_overrides[2] == "RESILIENT_CAPACITY_WARNING_THRESHOLD_CONFIG"
+      - result.response.rebuild_reservation_config.is_rebuild_reservation_enabled == true
+      - result.response.resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage == 80
     fail_msg: "Failed to generate spec for creating cluster profile using check mode"
     success_msg: "Successfully generated spec for creating cluster profile using check mode"
 
@@ -406,6 +412,8 @@
     description: "Cluster profile description"
     allowed_overrides:
       - "{{ cluster_profiles[0].allowed_overrides[0] }}"
+      - "{{ cluster_profiles[0].allowed_overrides[1] }}"
+      - "{{ cluster_profiles[0].allowed_overrides[2] }}"
     name_server_ip_list:
       - ipv4:
           value: "{{ cluster_profiles[0].name_server_ip_list[0].ipv4.value }}"
@@ -475,6 +483,12 @@
     pulse_status:
       is_enabled: "{{ cluster_profiles[0].pulse_status.is_enabled }}"
       pii_scrubbing_level: "{{ cluster_profiles[0].pulse_status.pii_scrubbing_level }}"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -486,6 +500,8 @@
       - result.response.name == "{{ cluster_profiles[0].name }}"
       - result.response.description == "Cluster profile description"
       - result.response.allowed_overrides[0] == "{{ cluster_profiles[0].allowed_overrides[0] }}"
+      - result.response.allowed_overrides[1] == "{{ cluster_profiles[0].allowed_overrides[1] }}"
+      - result.response.allowed_overrides[2] == "{{ cluster_profiles[0].allowed_overrides[2] }}"
       - result.response.name_server_ip_list[0].ipv4.value == "{{ cluster_profiles[0].name_server_ip_list[0].ipv4.value }}"
       - result.response.name_server_ip_list[0].ipv4.prefix_length == {{ cluster_profiles[0].name_server_ip_list[0].ipv4.prefix_length | int }}
       - result.response.ntp_server_ip_list[0].ipv4.value == "{{ cluster_profiles[0].ntp_server_ip_list[0].ipv4.value }}"
@@ -534,6 +550,10 @@
         {{ cluster_profiles[0].rsyslog_server_list[0].modules[1].should_log_monitor_files }}
       - result.response.pulse_status.is_enabled == {{ cluster_profiles[0].pulse_status.is_enabled }}
       - result.response.pulse_status.pii_scrubbing_level == "{{ cluster_profiles[0].pulse_status.pii_scrubbing_level }}"
+      - result.response.rebuild_reservation_config.is_rebuild_reservation_enabled ==
+        {{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}
+      - result.response.resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage ==
+        {{ cluster_profiles[0].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}
       - result.task_ext_id is defined
     fail_msg: "Failed to create first cluster profile"
     success_msg: "First cluster profile is created successfully"
@@ -920,6 +940,12 @@
     rsyslog_server_list: []
     pulse_status:
       is_enabled: "{{ cluster_profiles[1].pulse_status.is_enabled }}"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: "{{ cluster_profiles[1].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[1].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -939,6 +965,10 @@
       - result.response.snmp_config.users[0].auth_type == "{{ cluster_profiles[1].snmp_config.users[0].auth_type }}"
       - result.response.rsyslog_server_list == None
       - result.response.pulse_status.is_enabled == {{ cluster_profiles[1].pulse_status.is_enabled }}
+      - result.response.rebuild_reservation_config.is_rebuild_reservation_enabled ==
+        {{ cluster_profiles[1].rebuild_reservation_config.is_rebuild_reservation_enabled }}
+      - result.response.resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage ==
+        {{ cluster_profiles[1].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}
       - result.task_ext_id is defined
     fail_msg: "Update some attributes in cluster profile failed"
     success_msg: "Update some attributes in cluster profile passed"
@@ -1020,6 +1050,12 @@
     pulse_status:
       is_enabled: "{{ cluster_profiles[0].pulse_status.is_enabled }}"
       pii_scrubbing_level: "{{ cluster_profiles[0].pulse_status.pii_scrubbing_level }}"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -1080,6 +1116,10 @@
         {{ cluster_profiles[0].rsyslog_server_list[0].modules[1].should_log_monitor_files }}
       - result.response.pulse_status.is_enabled == {{ cluster_profiles[0].pulse_status.is_enabled }}
       - result.response.pulse_status.pii_scrubbing_level == "{{ cluster_profiles[0].pulse_status.pii_scrubbing_level }}"
+      - result.response.rebuild_reservation_config.is_rebuild_reservation_enabled ==
+        {{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}
+      - result.response.resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage ==
+        {{ cluster_profiles[0].resilient_capacity_warning_threshold_config.resilient_capacity_warning_threshold_percentage | int }}
       - result.task_ext_id is defined
     fail_msg: "Update cluster profile with all attributes failed"
     success_msg: "Update cluster profile with all attributes succeeded"
@@ -1161,6 +1201,12 @@
     pulse_status:
       is_enabled: "{{ cluster_profiles[0].pulse_status.is_enabled }}"
       pii_scrubbing_level: "{{ cluster_profiles[0].pulse_status.pii_scrubbing_level }}"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: "{{ cluster_profiles[0].rebuild_reservation_config.is_rebuild_reservation_enabled }}"
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage:
+        "{{ cluster_profiles[0].resilient_capacity_warning_threshold_config.
+        resilient_capacity_warning_threshold_percentage | int }}"
   register: result
   ignore_errors: true
 
@@ -1317,7 +1363,6 @@
       - result.response | length == result.total_available_results
     fail_msg: "List all cluster profiles failed"
     success_msg: "List all cluster profiles passed successfully"
-
 
 ########################################################################
 

@@ -25,6 +25,7 @@
         vpc_uuid: "2dff5b0a-99c5-46d6-9002-d42439a8b6e5"
         external_nat_subnet_uuid: "d7419d65-100e-4c99-a666-ec1431516bbe"
         project_ext_id: "89798789-1234-1111-2222-6788222f17b8"
+        kubernetes_cluster_ext_id: "11111111-2222-3333-4444-555555555555"
         shared_with_projects:
           - "12345678-1234-1234-1234-123456789012"
           - "98798798-1234-1111-2222-6788222f17b8"
@@ -39,6 +40,44 @@
         external_subnets:
           - subnet_reference: "{{ external_nat_subnet_uuid }}"
       register: result
+
+    - name: Create VPC with advertised connected subnets and scope
+      nutanix.ncp.ntnx_vpcs_v2:
+        state: present
+        wait: true
+        name: "{{ vpc_name }}_adv"
+        should_advertise_connected_subnets: true
+        scope: VMS
+      register: result
+      ignore_errors: true
+
+    - name: Create VPC with kubernetes cluster association
+      nutanix.ncp.ntnx_vpcs_v2:
+        state: present
+        wait: true
+        name: "{{ vpc_name }}_k8s"
+        should_advertise_connected_subnets: true
+        scope: VMS_AND_CONTAINERS
+        kubernetes_clusters:
+          - ext_id: "{{ kubernetes_cluster_ext_id }}"
+            gateway_nodes_selector:
+              match_labels:
+                - name: "vpc-gateway"
+                  value: "true"
+            namespace_selector:
+              match_labels:
+                - name: "nutanix.com/vpc-name"
+                  value: "example-vpc"
+            pod_network:
+              cidr:
+                ipv4:
+                  ip:
+                    value: "172.20.0.0"
+                    prefix_length: 32
+                  prefix_length: 16
+              host_slice: 24
+      register: result
+      ignore_errors: true
 
     - name: Update VPC to share with specific projects
       nutanix.ncp.ntnx_vpcs_v2:
