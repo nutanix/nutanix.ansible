@@ -360,6 +360,7 @@ from ..module_utils.v4.utils import (  # noqa: E402
     raise_unsupported_update_fields,
     reconcile_sharing,
     strip_internal_attributes,
+    strip_read_only_fields,
 )
 
 SDK_IMP_ERROR = None
@@ -373,6 +374,17 @@ except ImportError:
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
+
+# Server-populated / not accepted on update. Empty provider_id from GET fails
+# API validation (min length 5) if echoed back in the update body.
+READ_ONLY_ATTRIBUTES = (
+    "provider_id",
+    "created_time",
+    "last_updated_time",
+    "created_by",
+    "links",
+    "tenant_id",
+)
 
 
 def get_module_spec():
@@ -588,10 +600,14 @@ def create_identity_provider(module, identity_providers, result):
 
 
 def check_identity_providers_idempotency(old_spec, update_spec):
-    if old_spec != update_spec:
-        return False
-
-    return True
+    old = deepcopy(old_spec)
+    new = deepcopy(update_spec)
+    strip_internal_attributes(old)
+    strip_internal_attributes(new)
+    for field in READ_ONLY_ATTRIBUTES:
+        old.pop(field, None)
+        new.pop(field, None)
+    return old == new
 
 
 def update_identity_provider(module, identity_providers, result):
@@ -613,6 +629,8 @@ def update_identity_provider(module, identity_providers, result):
     raise_unsupported_update_fields(
         module, current_spec, update_spec, ["project_ext_id"]
     )
+
+    strip_read_only_fields(update_spec, fields=READ_ONLY_ATTRIBUTES)
 
     if module.check_mode:
         response = strip_internal_attributes(update_spec.to_dict())
