@@ -233,10 +233,6 @@
       should_synchronize_system_dns_servers: true
     services:
       local_services:
-        service_address:
-          ipv4:
-            value: "{{ gateway_fip1_ip }}"
-            prefix_length: 32
         service_addresses:
           - ipv4:
               value: "{{ gateway_fip1_ip }}"
@@ -264,6 +260,35 @@
     gw1_ext_id: "{{ gw1_result.ext_id }}"
     todelete_gateways: "{{ todelete_gateways + [gw1_result.ext_id] }}"
 
+- name: Get gateway 1 VM NIC
+  nutanix.ncp.ntnx_vms_info_v2:
+    filter: "extId eq '{{ gw1_result.response.vm_reference }}'"
+  register: gw1_vm_info
+
+- name: Save gateway 1 NIC reference
+  ansible.builtin.set_fact:
+    gw1_vnic_ext_id: "{{ gw1_vm_info.response[0].nics[0].ext_id }}"
+
+- name: Associate gateway 1 FIP with its NIC
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ gateway_fip1_ext_id }}"
+    name: "{{ gw_fip1_name }}"
+    external_subnet_reference: "{{ gw_ext_nat_ext_id }}"
+    association:
+      vm_nic_association:
+        vm_nic_reference: "{{ gw1_vnic_ext_id }}"
+        vpc_reference: "{{ gw_vpc_ext_id_1 }}"
+    wait: true
+  register: fip1_association_result
+
+- name: Verify gateway 1 FIP association
+  ansible.builtin.assert:
+    that:
+      - fip1_association_result.response.association_status == "ASSOCIATED_TO_VNIC"
+      - fip1_association_result.response.association.vm_nic_reference == gw1_vnic_ext_id
+    fail_msg: "Unable to associate gateway 1 FIP with its NIC"
+    success_msg: "Gateway 1 FIP associated with its NIC successfully"
 
 - name: Create dedicated gateway overlay subnet
   nutanix.ncp.ntnx_subnets_v2:
@@ -305,10 +330,6 @@
       should_synchronize_system_dns_servers: true
     services:
       local_services:
-        service_address:
-          ipv4:
-            value: "{{ gateway_fip2_ip }}"
-            prefix_length: 32
         service_addresses:
           - ipv4:
               value: "{{ gateway_fip2_ip }}"
@@ -335,6 +356,36 @@
   ansible.builtin.set_fact:
     gw2_ext_id: "{{ gw2_result.ext_id }}"
     todelete_gateways: "{{ todelete_gateways + [gw2_result.ext_id] }}"
+
+- name: Get gateway 2 VM NIC
+  nutanix.ncp.ntnx_vms_info_v2:
+    filter: "extId eq '{{ gw2_result.response.vm_reference }}'"
+  register: gw2_vm_info
+
+- name: Save gateway 2 NIC reference
+  ansible.builtin.set_fact:
+    gw2_vnic_ext_id: "{{ gw2_vm_info.response[0].nics[0].ext_id }}"
+
+- name: Associate gateway 2 FIP with its NIC
+  nutanix.ncp.ntnx_floating_ips_v2:
+    state: present
+    ext_id: "{{ gateway_fip2_ext_id }}"
+    name: "{{ gw_fip2_name }}"
+    external_subnet_reference: "{{ gw_ext_nat_ext_id }}"
+    association:
+      vm_nic_association:
+        vm_nic_reference: "{{ gw2_vnic_ext_id }}"
+        vpc_reference: "{{ gw_vpc_ext_id_2 }}"
+    wait: true
+  register: fip2_association_result
+
+- name: Verify gateway 2 FIP association
+  ansible.builtin.assert:
+    that:
+      - fip2_association_result.response.association_status == "ASSOCIATED_TO_VNIC"
+      - fip2_association_result.response.association.vm_nic_reference == gw2_vnic_ext_id
+    fail_msg: "Unable to associate gateway 2 FIP with its NIC"
+    success_msg: "Gateway 2 FIP associated with its NIC successfully"
 
 - name: Display created gateway resources
   ansible.builtin.debug:
