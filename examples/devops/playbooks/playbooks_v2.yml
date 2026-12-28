@@ -1,0 +1,139 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a playbook
+# 2. Validate a playbook using dry-run
+# 3. Update the playbook
+# 4. Get the playbook using ext_id
+# 5. List all playbooks
+# 6. List playbooks with a filter
+# 7. List playbooks with a limit
+# 8. List all playbooks using fetch_all
+# 9. Delete the playbook
+
+- name: Playbooks CRUD playbook. Create, validate, update, read and delete playbooks.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        owner_reference_id: "<owner_reference_id>"
+        trigger_type_ext_id: "<trigger_type_ext_id>"
+        action_type_ext_id: "<action_type_ext_id>"
+
+    - name: Create playbook
+      nutanix.ncp.ntnx_create_or_validate_playbooks_v2:
+        state: present
+        name: "playbook_ansible"
+        description: "Playbook created by Ansible"
+        is_enabled: true
+        check_trigger_validity: true
+        type: XPLAY
+        execution_user_metadata:
+          owner_reference_id: "{{ owner_reference_id }}"
+        triggers:
+          - display_name: "manual_trigger"
+            description: "Manual trigger for the playbook"
+            trigger_type_reference:
+              ext_id: "{{ trigger_type_ext_id }}"
+        actions:
+          - should_continue_on_failure: false
+            max_retries: 1
+            action_payload:
+              display_name: "email_action"
+              action_type_reference:
+                ext_id: "{{ action_type_ext_id }}"
+              input_parameters:
+                - name: "recipient"
+                  value: "admin@example.com"
+      register: created
+
+    - name: Validate playbook using dry-run
+      nutanix.ncp.ntnx_create_or_validate_playbooks_v2:
+        state: present
+        dryrun: true
+        name: "playbook_ansible_validate"
+        description: "Playbook validated by Ansible"
+        is_enabled: true
+        type: XPLAY
+        execution_user_metadata:
+          owner_reference_id: "{{ owner_reference_id }}"
+        triggers:
+          - display_name: "manual_trigger"
+            trigger_type_reference:
+              ext_id: "{{ trigger_type_ext_id }}"
+        actions:
+          - should_continue_on_failure: false
+            action_payload:
+              display_name: "email_action"
+              action_type_reference:
+                ext_id: "{{ action_type_ext_id }}"
+      register: validated
+
+    - name: Update playbook
+      nutanix.ncp.ntnx_playbook_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: "playbook_ansible_updated"
+        description: "Updated playbook description"
+        is_enabled: false
+        check_trigger_validity: true
+        type: XPLAY
+        execution_user_metadata:
+          owner_reference_id: "{{ owner_reference_id }}"
+        triggers:
+          - display_name: "manual_trigger"
+            description: "Manual trigger for the playbook"
+            trigger_type_reference:
+              ext_id: "{{ trigger_type_ext_id }}"
+        actions:
+          - should_continue_on_failure: false
+            max_retries: 2
+            action_payload:
+              display_name: "email_action"
+              action_type_reference:
+                ext_id: "{{ action_type_ext_id }}"
+              input_parameters:
+                - name: "recipient"
+                  value: "admin@example.com"
+      register: updated
+
+    - name: Fetch the playbook using ext_id
+      nutanix.ncp.ntnx_playbooks_info_v2:
+        ext_id: "{{ created.ext_id }}"
+      register: playbook_info
+
+    - name: Print playbook details
+      ansible.builtin.debug:
+        msg: "{{ playbook_info }}"
+
+    - name: List all playbooks
+      nutanix.ncp.ntnx_playbooks_info_v2:
+      register: playbooks_list
+
+    - name: List playbooks with filter
+      nutanix.ncp.ntnx_playbooks_info_v2:
+        filter: "name eq 'playbook_ansible_updated'"
+      register: playbooks_filtered
+
+    - name: List playbooks with limit
+      nutanix.ncp.ntnx_playbooks_info_v2:
+        limit: 1
+      register: playbooks_limited
+
+    - name: List all playbooks with fetch_all
+      nutanix.ncp.ntnx_playbooks_info_v2:
+        fetch_all: true
+      register: playbooks_all
+
+    - name: Delete the playbook
+      nutanix.ncp.ntnx_playbook_v2:
+        state: absent
+        ext_id: "{{ created.ext_id }}"
+      register: deleted
