@@ -1,0 +1,46 @@
+---
+# Summary:
+# This playbook will do:
+# 1. List all action types
+# 2. Get an action type using ext_id
+# 3. List action types with a filter
+# 4. List action types with a limit
+# 5. List all action types using fetch_all
+
+- name: Action types info playbook. Get and list action types.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: List all action types
+      nutanix.ncp.ntnx_action_types_info_v2:
+      register: action_types
+
+    - name: Get an action type using ext_id
+      nutanix.ncp.ntnx_action_types_info_v2:
+        ext_id: "{{ action_types.response[0].ext_id }}"
+      register: action_type
+
+    - name: Print the action type details
+      ansible.builtin.debug:
+        msg: "{{ action_type }}"
+
+    - name: List action types with a filter
+      nutanix.ncp.ntnx_action_types_info_v2:
+        filter: "name eq '{{ action_types.response[0].name }}'"
+      register: filtered_action_types
+
+    - name: List action types with a limit
+      nutanix.ncp.ntnx_action_types_info_v2:
+        limit: 1
+      register: limited_action_types
+
+    - name: List all action types using fetch_all
+      nutanix.ncp.ntnx_action_types_info_v2:
+        fetch_all: true
+      register: all_action_types
