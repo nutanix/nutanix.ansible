@@ -1,0 +1,98 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create an action template
+# 2. Update the action template
+# 3. Get the action template using ext_id
+# 4. List all action templates
+# 5. List action templates with filter
+# 6. List action templates with limit
+# 7. List all action templates with fetch_all
+# 8. Delete the action template
+
+- name: Action templates CRUD playbook. Create, update, read and delete the action template.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        action_type_ext_id: "<action_type_ext_id>"
+
+    - name: Create action template
+      nutanix.ncp.ntnx_action_templates_v2:
+        state: present
+        display_name: "ansible_action_template"
+        description: "Action template created by Ansible"
+        is_enabled: true
+        is_hidden: false
+        is_system_generated: false
+        labels:
+          - "ansible"
+        action_type_reference:
+          type: "ACTION_TYPE"
+          ext_id: "{{ action_type_ext_id }}"
+        input_parameters:
+          - name: "message"
+            value: "hello"
+        creation_user_metadata:
+          project_name: "default"
+      register: created
+
+    - name: Update the action template
+      nutanix.ncp.ntnx_action_templates_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        display_name: "ansible_action_template_updated"
+        description: "Action template updated by Ansible"
+        is_enabled: false
+        is_hidden: false
+        labels:
+          - "ansible"
+          - "updated"
+        action_type_reference:
+          type: "ACTION_TYPE"
+          ext_id: "{{ action_type_ext_id }}"
+        input_parameters:
+          - name: "message"
+            value: "hello-updated"
+      register: updated
+
+    - name: Get the action template using ext_id
+      nutanix.ncp.ntnx_action_templates_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: Print action template details
+      ansible.builtin.debug:
+        msg: "{{ info }}"
+
+    - name: List all action templates
+      nutanix.ncp.ntnx_action_templates_info_v2:
+      register: all_templates
+
+    - name: List action templates with filter
+      nutanix.ncp.ntnx_action_templates_info_v2:
+        filter: "displayName eq 'ansible_action_template_updated'"
+      register: filtered_templates
+
+    - name: List action templates with limit
+      nutanix.ncp.ntnx_action_templates_info_v2:
+        limit: 1
+      register: limited_templates
+
+    - name: List all action templates with fetch_all
+      nutanix.ncp.ntnx_action_templates_info_v2:
+        fetch_all: true
+      register: fetch_all_templates
+
+    - name: Delete the action template
+      nutanix.ncp.ntnx_action_templates_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted

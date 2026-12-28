@@ -1,0 +1,479 @@
+---
+- name: Start action templates tests
+  ansible.builtin.debug:
+    msg: "Start action templates tests"
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Set action template names
+  ansible.builtin.set_fact:
+    template1: "ansible-at-{{ random_name }}-1"
+    template1_updated: "ansible-at-{{ random_name }}-1-updated"
+
+- name: Initialize to-delete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+####################################################################
+# Capability check + discover an existing action type (prerequisite)
+####################################################################
+
+- name: Probe devops action templates endpoint availability
+  ansible.builtin.uri:
+    url: "https://{{ ip }}:{{ port | default(9440) }}/api/devops/v4.0.a2/content/action-templates?$limit=1"
+    method: GET
+    user: "{{ username }}"
+    password: "{{ password }}"
+    force_basic_auth: true
+    validate_certs: "{{ validate_certs }}"
+    status_code: [200, 404, 503]
+  register: devops_probe
+  ignore_errors: true
+
+- name: Set devops_available flag
+  ansible.builtin.set_fact:
+    devops_available: "{{ devops_probe.status | default(0) == 200 }}"
+
+- name: Report devops feature availability
+  ansible.builtin.debug:
+    msg: >-
+      devops action templates endpoint available: {{ devops_available }}.
+      When unavailable, live API scenarios are skipped; check-mode and
+      input-validation scenarios still run.
+
+- name: Fetch available action types from the cluster
+  ansible.builtin.uri:
+    url: "https://{{ ip }}:{{ port | default(9440) }}/api/devops/v4.0.a2/content/action-types?$limit=1"
+    method: GET
+    user: "{{ username }}"
+    password: "{{ password }}"
+    force_basic_auth: true
+    validate_certs: "{{ validate_certs }}"
+    status_code: [200]
+  register: action_types_resp
+  ignore_errors: true
+  when: devops_available | bool
+
+- name: Set action type ext_id when available
+  ansible.builtin.set_fact:
+    action_type_ext_id: "{{ action_types_resp.json.data[0].extId }}"
+  when:
+    - devops_available | bool
+    - action_types_resp is defined
+    - action_types_resp.json is defined
+    - action_types_resp.json.data is defined
+    - action_types_resp.json.data | length > 0
+
+####################################################################
+# Create - check mode
+####################################################################
+
+- name: Create action template with check mode enabled
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    display_name: "{{ template1 }}"
+    description: test-ansible-action-template-desc
+    is_enabled: true
+    is_hidden: false
+    is_system_generated: false
+    labels:
+      - "ansible"
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "83083083-0000-0000-0000-000000000000"
+    input_parameters:
+      - name: "message"
+        value: "hello"
+    creation_user_metadata:
+      project_name: "default"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Create action template with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.display_name == template1
+      - result.response.description == "test-ansible-action-template-desc"
+      - result.response.is_enabled == true
+      - result.response.is_system_generated == false
+      - result.response.action_type_reference.ext_id == "83083083-0000-0000-0000-000000000000"
+      - result.response.action_type_reference.type == "ACTION_TYPE"
+      - result.response.input_parameters[0].name == "message"
+      - result.response.input_parameters[0].value == "hello"
+      - result.response.labels == ["ansible"]
+      - result.response.creation_user_metadata.project_name == "default"
+    fail_msg: Create action template with check mode enabled failed
+    success_msg: Create action template with check mode enabled passed
+
+####################################################################
+# Negative - missing required display_name on create
+####################################################################
+
+- name: Create action template without display_name (negative) # noqa args[module]
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "83083083-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Create action template without display_name status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Create action template without display_name should have failed
+    success_msg: Create action template without display_name failed as expected
+
+####################################################################
+# Create - live
+####################################################################
+
+- name: Create action template (live)
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    display_name: "{{ template1 }}"
+    description: test-ansible-action-template-desc
+    is_enabled: true
+    is_hidden: false
+    labels:
+      - "ansible"
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "{{ action_type_ext_id }}"
+    input_parameters:
+      - name: "message"
+        value: "hello"
+  register: result
+  ignore_errors: true
+  when: action_type_ext_id is defined
+
+- name: Create action template (live) status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response.display_name == template1
+      - result.response.description == "test-ansible-action-template-desc"
+      - result.response.is_enabled == true
+      - result.response.input_parameters[0].name == "message"
+    fail_msg: Create action template failed
+    success_msg: Create action template passed
+  when: action_type_ext_id is defined
+
+- name: Track created action template for cleanup
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+    at1_ext_id: "{{ result.ext_id }}"
+  when:
+    - action_type_ext_id is defined
+    - result.ext_id is defined
+
+####################################################################
+# Update - check mode
+####################################################################
+
+- name: Update action template with check mode enabled
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    ext_id: "{{ at1_ext_id }}"
+    display_name: "{{ template1_updated }}"
+    description: test-ansible-action-template-desc-updated
+    is_enabled: false
+    is_hidden: false
+    labels:
+      - "ansible"
+      - "updated"
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "{{ action_type_ext_id }}"
+    input_parameters:
+      - name: "message"
+        value: "hello-updated"
+  register: result
+  ignore_errors: true
+  check_mode: true
+  when: at1_ext_id is defined
+
+- name: Update action template with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response.display_name == template1_updated
+      - result.response.description == "test-ansible-action-template-desc-updated"
+      - result.response.is_enabled == false
+    fail_msg: Update action template with check mode enabled failed
+    success_msg: Update action template with check mode enabled passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Update - live
+####################################################################
+
+- name: Update action template (live)
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    ext_id: "{{ at1_ext_id }}"
+    display_name: "{{ template1_updated }}"
+    description: test-ansible-action-template-desc-updated
+    is_enabled: false
+    is_hidden: false
+    labels:
+      - "ansible"
+      - "updated"
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "{{ action_type_ext_id }}"
+    input_parameters:
+      - name: "message"
+        value: "hello-updated"
+  register: result
+  ignore_errors: true
+  when: at1_ext_id is defined
+
+- name: Update action template (live) status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.response.display_name == template1_updated
+      - result.response.description == "test-ansible-action-template-desc-updated"
+      - result.response.is_enabled == false
+    fail_msg: Update action template failed
+    success_msg: Update action template passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Update - idempotency
+####################################################################
+
+- name: Update action template with same values (idempotency)
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: present
+    ext_id: "{{ at1_ext_id }}"
+    display_name: "{{ template1_updated }}"
+    description: test-ansible-action-template-desc-updated
+    is_enabled: false
+    is_hidden: false
+    labels:
+      - "ansible"
+      - "updated"
+    action_type_reference:
+      type: "ACTION_TYPE"
+      ext_id: "{{ action_type_ext_id }}"
+    input_parameters:
+      - name: "message"
+        value: "hello-updated"
+  register: result
+  ignore_errors: true
+  when: at1_ext_id is defined
+
+- name: Idempotency check status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Nothing to change."
+    fail_msg: Idempotency check failed
+    success_msg: Idempotency check passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Info - get by ext_id
+####################################################################
+
+- name: Get action template using ext_id
+  nutanix.ncp.ntnx_action_templates_info_v2:
+    ext_id: "{{ at1_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: at1_ext_id is defined
+
+- name: Get action template using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == at1_ext_id
+      - result.response.ext_id == at1_ext_id
+      - result.response.display_name == template1_updated
+    fail_msg: Get action template using ext_id failed
+    success_msg: Get action template using ext_id passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Info - list all
+####################################################################
+
+- name: List all action templates
+  nutanix.ncp.ntnx_action_templates_info_v2:
+  register: result
+  ignore_errors: true
+  when: devops_available | bool
+
+- name: List all action templates status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+    fail_msg: List all action templates failed
+    success_msg: List all action templates passed
+  when: devops_available | bool
+
+####################################################################
+# Info - list with limit
+####################################################################
+
+- name: List action templates with limit
+  nutanix.ncp.ntnx_action_templates_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+  when: devops_available | bool
+
+- name: List action templates with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length <= 1
+    fail_msg: List action templates with limit failed
+    success_msg: List action templates with limit passed
+  when: devops_available | bool
+
+####################################################################
+# Info - list with filter
+####################################################################
+
+- name: List action templates with filter
+  nutanix.ncp.ntnx_action_templates_info_v2:
+    filter: "displayName eq '{{ template1_updated }}'"
+  register: result
+  ignore_errors: true
+  when: at1_ext_id is defined
+
+- name: List action templates with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+      - result.response[0].display_name == template1_updated
+    fail_msg: List action templates with filter failed
+    success_msg: List action templates with filter passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Info - fetch_all
+####################################################################
+
+- name: List all action templates with fetch_all
+  nutanix.ncp.ntnx_action_templates_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+  when: devops_available | bool
+
+- name: List all action templates with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all action templates with fetch_all failed
+    success_msg: List all action templates with fetch_all passed
+  when: devops_available | bool
+
+####################################################################
+# Info - negative get with wrong ext_id
+####################################################################
+
+- name: Get action template with invalid ext_id (negative)
+  nutanix.ncp.ntnx_action_templates_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+  when: devops_available | bool
+
+- name: Get action template with invalid ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get action template with invalid ext_id should have failed
+    success_msg: Get action template with invalid ext_id failed as expected
+  when: devops_available | bool
+
+####################################################################
+# Delete - check mode
+####################################################################
+
+- name: Delete action template with check mode enabled
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: absent
+    ext_id: "{{ at1_ext_id }}"
+  register: result
+  ignore_errors: true
+  check_mode: true
+  when: at1_ext_id is defined
+
+- name: Delete action template with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Action template with ext_id:{{ at1_ext_id }} will be deleted."
+    fail_msg: Delete action template with check mode enabled failed
+    success_msg: Delete action template with check mode enabled passed
+  when: at1_ext_id is defined
+
+####################################################################
+# Delete - live
+####################################################################
+
+- name: Delete action template (live)
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: absent
+    ext_id: "{{ at1_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: at1_ext_id is defined
+
+- name: Delete action template (live) status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+    fail_msg: Delete action template failed
+    success_msg: Delete action template passed
+  when: at1_ext_id is defined
+
+- name: Reset to-delete list after successful delete
+  ansible.builtin.set_fact:
+    todelete: []
+  when: at1_ext_id is defined
+
+####################################################################
+# Cleanup - remove any remaining created templates
+####################################################################
+
+- name: Cleanup any remaining action templates
+  nutanix.ncp.ntnx_action_templates_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  register: result
+  ignore_errors: true
+  loop: "{{ todelete }}"
+
+- name: Reset to-delete list
+  ansible.builtin.set_fact:
+    todelete: []
