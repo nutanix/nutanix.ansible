@@ -1,0 +1,62 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Get a play (playbook execution result) using ext_id
+# 2. List all plays
+# 3. List plays with a filter
+# 4. List plays with a limit
+# 5. List all plays using fetch_all
+# 6. Resume a paused play
+# 7. Abort a running play
+
+- name: Plays playbook. Fetch, resume and abort playbook execution instances (plays).
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        play_ext_id: "<play_ext_id>"
+
+    - name: Get play using ext_id
+      nutanix.ncp.ntnx_plays_info_v2:
+        ext_id: "{{ play_ext_id }}"
+      register: play_info
+
+    - name: Print play details
+      ansible.builtin.debug:
+        msg: "{{ play_info }}"
+
+    - name: List all plays
+      nutanix.ncp.ntnx_plays_info_v2:
+      register: plays_list
+
+    - name: List plays with a filter
+      nutanix.ncp.ntnx_plays_info_v2:
+        filter: "executionStatus eq Schema.Enums.ExecutionStatus'SUCCEEDED'"
+      register: plays_filtered
+
+    - name: List plays with a limit
+      nutanix.ncp.ntnx_plays_info_v2:
+        limit: 1
+      register: plays_limited
+
+    - name: List all plays using fetch_all
+      nutanix.ncp.ntnx_plays_info_v2:
+        fetch_all: true
+      register: plays_all
+
+    - name: Resume a paused play
+      nutanix.ncp.ntnx_resume_play_v2:
+        ext_id: "{{ play_ext_id }}"
+      register: resume_result
+
+    - name: Abort a running play
+      nutanix.ncp.ntnx_abort_play_v2:
+        ext_id: "{{ play_ext_id }}"
+      register: abort_result
