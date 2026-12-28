@@ -1,0 +1,105 @@
+---
+- name: Start ntnx_action_types_info_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_action_types_info_v2 tests
+
+- name: List all action types
+  nutanix.ncp.ntnx_action_types_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all action types status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.total_available_results is defined
+    fail_msg: List all action types failed
+    success_msg: List all action types passed
+
+- name: Set action type ext_id and name for subsequent tasks
+  ansible.builtin.set_fact:
+    test_action_type_ext_id: "{{ result.response[0].ext_id }}"
+    test_action_type_name: "{{ result.response[0].name }}"
+  when: result.response | length > 0
+
+- name: Get action type using ext_id
+  nutanix.ncp.ntnx_action_types_info_v2:
+    ext_id: "{{ test_action_type_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: test_action_type_ext_id is defined
+
+- name: Get action type using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == test_action_type_ext_id
+      - result.response.ext_id == test_action_type_ext_id
+    fail_msg: Get action type using ext_id failed
+    success_msg: Get action type using ext_id passed
+  when: test_action_type_ext_id is defined
+
+- name: List action types with limit
+  nutanix.ncp.ntnx_action_types_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List action types with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+    fail_msg: List action types with limit failed
+    success_msg: List action types with limit passed
+  when: result.total_available_results | default(0) | int > 0
+
+- name: List action types with filter
+  nutanix.ncp.ntnx_action_types_info_v2:
+    filter: "name eq '{{ test_action_type_name }}'"
+  register: result
+  ignore_errors: true
+  when: test_action_type_name is defined
+
+- name: List action types with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length > 0
+      - result.response[0].name == test_action_type_name
+    fail_msg: List action types with filter failed
+    success_msg: List action types with filter passed
+  when: test_action_type_name is defined
+
+- name: List all action types with fetch_all
+  nutanix.ncp.ntnx_action_types_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all action types with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all action types with fetch_all failed
+    success_msg: List all action types with fetch_all passed
+
+- name: Get action type with invalid ext_id (negative)
+  nutanix.ncp.ntnx_action_types_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get action type with invalid ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get action type with invalid ext_id did not fail as expected
+    success_msg: Get action type with invalid ext_id failed as expected
