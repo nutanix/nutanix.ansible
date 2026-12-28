@@ -1,0 +1,408 @@
+---
+- name: Start ntnx_dashboard_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_dashboard_v2 tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Set dashboard names
+  ansible.builtin.set_fact:
+    dashboard1_name: "ansible-dashboard-{{ random_name }}"
+    dashboard1_name_updated: "ansible-dashboard-updated-{{ random_name }}"
+
+- name: Set todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+#############################################
+# CREATE
+#############################################
+- name: Create dashboard with check mode enabled
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    name: "{{ dashboard1_name }}"
+    description: "test-ansible-dashboard-desc"
+    is_home_dashboard: false
+    layout:
+      type: GRID_LAYOUT
+      heading: "Main layout"
+      nodes:
+        - node_info:
+            widget:
+              widget_info:
+                widget_config:
+                  type: COUNT_SUMMARY
+                  size: SMALL
+                  entity_type: VM
+                  heading: "VM count"
+                  widget_id: "vm-count-widget"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Create dashboard with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == dashboard1_name
+      - result.response.description == "test-ansible-dashboard-desc"
+      - result.response.layout.type == "GRID_LAYOUT"
+    fail_msg: Create dashboard with check mode enabled failed
+    success_msg: Create dashboard with check mode enabled passed
+
+- name: Create dashboard
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    name: "{{ dashboard1_name }}"
+    description: "test-ansible-dashboard-desc"
+    is_home_dashboard: false
+    layout:
+      type: GRID_LAYOUT
+      heading: "Main layout"
+      nodes:
+        - node_info:
+            widget:
+              widget_info:
+                widget_config:
+                  type: COUNT_SUMMARY
+                  size: SMALL
+                  entity_type: VM
+                  heading: "VM count"
+                  widget_id: "vm-count-widget"
+  register: result
+  ignore_errors: true
+
+- name: Create dashboard status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id is defined
+      - result.response.name == dashboard1_name
+      - result.response.description == "test-ansible-dashboard-desc"
+      - result.response.is_home_dashboard == false
+      - result.response.layout.type == "GRID_LAYOUT"
+    fail_msg: Create dashboard failed
+    success_msg: Create dashboard passed
+
+- name: Add dashboard ext_id to todelete list
+  ansible.builtin.set_fact:
+    todelete: "{{ todelete + [result.ext_id] }}"
+    dashboard1_ext_id: "{{ result.ext_id }}"
+
+#############################################
+# NEGATIVE - missing required name on create
+#############################################
+- name: Create dashboard without name (negative)
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    description: "missing name"
+  register: result
+  ignore_errors: true
+
+- name: Create dashboard without name status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Create dashboard without name did not fail as expected
+    success_msg: Create dashboard without name failed as expected
+
+#############################################
+# UPDATE
+#############################################
+- name: Update dashboard with check mode enabled
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    ext_id: "{{ dashboard1_ext_id }}"
+    name: "{{ dashboard1_name_updated }}"
+    description: "updated-desc"
+    is_home_dashboard: true
+    layout:
+      type: GRID_LAYOUT
+      heading: "Updated layout"
+      nodes:
+        - node_info:
+            widget:
+              widget_info:
+                widget_config:
+                  type: COUNT_SUMMARY
+                  size: LARGE
+                  entity_type: CLUSTER
+                  heading: "Cluster count"
+                  widget_id: "cluster-count-widget"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Update dashboard with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.name == dashboard1_name_updated
+    fail_msg: Update dashboard with check mode enabled failed
+    success_msg: Update dashboard with check mode enabled passed
+
+- name: Update dashboard
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    ext_id: "{{ dashboard1_ext_id }}"
+    name: "{{ dashboard1_name_updated }}"
+    description: "updated-desc"
+    is_home_dashboard: true
+    layout:
+      type: GRID_LAYOUT
+      heading: "Updated layout"
+      nodes:
+        - node_info:
+            widget:
+              widget_info:
+                widget_config:
+                  type: COUNT_SUMMARY
+                  size: LARGE
+                  entity_type: CLUSTER
+                  heading: "Cluster count"
+                  widget_id: "cluster-count-widget"
+  register: result
+  ignore_errors: true
+
+- name: Update dashboard status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response.name == dashboard1_name_updated
+      - result.response.description == "updated-desc"
+      - result.response.is_home_dashboard == true
+    fail_msg: Update dashboard failed
+    success_msg: Update dashboard passed
+
+#############################################
+# IDEMPOTENCY
+#############################################
+- name: Test idempotency by updating dashboard with same values
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: present
+    ext_id: "{{ dashboard1_ext_id }}"
+    name: "{{ dashboard1_name_updated }}"
+    description: "updated-desc"
+    is_home_dashboard: true
+    layout:
+      type: GRID_LAYOUT
+      heading: "Updated layout"
+      nodes:
+        - node_info:
+            widget:
+              widget_info:
+                widget_config:
+                  type: COUNT_SUMMARY
+                  size: LARGE
+                  entity_type: CLUSTER
+                  heading: "Cluster count"
+                  widget_id: "cluster-count-widget"
+  register: result
+  ignore_errors: true
+
+- name: Idempotency check status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Nothing to change."
+    fail_msg: Idempotency check failed
+    success_msg: Idempotency check passed
+
+#############################################
+# INFO - get by ext_id
+#############################################
+- name: Get dashboard using ext_id
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    ext_id: "{{ dashboard1_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Get dashboard using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == dashboard1_ext_id
+      - result.response.ext_id == dashboard1_ext_id
+      - result.response.name == dashboard1_name_updated
+    fail_msg: Get dashboard using ext_id failed
+    success_msg: Get dashboard using ext_id passed
+
+#############################################
+# INFO - list all
+#############################################
+- name: List all dashboards
+  nutanix.ncp.ntnx_dashboards_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all dashboards status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length > 0
+      - result.total_available_results is defined
+    fail_msg: List all dashboards failed
+    success_msg: List all dashboards passed
+
+#############################################
+# INFO - list with limit
+#############################################
+- name: List dashboards with limit
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List dashboards with limit status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+    fail_msg: List dashboards with limit failed
+    success_msg: List dashboards with limit passed
+
+#############################################
+# INFO - list with filter
+#############################################
+- name: List dashboards with filter
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    filter: "name eq '{{ dashboard1_name_updated }}'"
+  register: result
+  ignore_errors: true
+
+- name: List dashboards with filter status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+      - result.response[0].name == dashboard1_name_updated
+    fail_msg: List dashboards with filter failed
+    success_msg: List dashboards with filter passed
+
+#############################################
+# INFO - fetch_all
+#############################################
+- name: List all dashboards with fetch_all
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all dashboards with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all dashboards with fetch_all failed
+    success_msg: List all dashboards with fetch_all passed
+
+#############################################
+# INFO - get dashboard settings (singleton)
+#############################################
+- name: Get global dashboard settings
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    fetch_dashboard_settings: true
+  register: result
+  ignore_errors: true
+
+- name: Get global dashboard settings status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+    fail_msg: Get global dashboard settings failed
+    success_msg: Get global dashboard settings passed
+
+#############################################
+# INFO - negative: wrong ext_id
+#############################################
+- name: Get dashboard using non-existent ext_id (negative)
+  nutanix.ncp.ntnx_dashboards_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get dashboard using non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get dashboard using non-existent ext_id did not fail as expected
+    success_msg: Get dashboard using non-existent ext_id failed as expected
+
+#############################################
+# DELETE
+#############################################
+- name: Delete dashboard with check mode enabled
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: absent
+    ext_id: "{{ dashboard1_ext_id }}"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Delete dashboard with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Dashboard with ext_id:{{ dashboard1_ext_id }} will be deleted."
+    fail_msg: Delete dashboard with check mode enabled failed
+    success_msg: Delete dashboard with check mode enabled passed
+
+- name: Delete dashboard
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: absent
+    ext_id: "{{ dashboard1_ext_id }}"
+  register: result
+  ignore_errors: true
+
+- name: Delete dashboard status
+  ansible.builtin.assert:
+    that:
+      - result.changed == true
+      - result.failed == false
+      - result.ext_id == dashboard1_ext_id
+    fail_msg: Delete dashboard failed
+    success_msg: Delete dashboard passed
+
+- name: Remove deleted dashboard from todelete list
+  ansible.builtin.set_fact:
+    todelete: []
+
+#############################################
+# CLEANUP
+#############################################
+- name: Cleanup any remaining created dashboards
+  nutanix.ncp.ntnx_dashboard_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  register: result
+  ignore_errors: true
+  loop: "{{ todelete }}"
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []

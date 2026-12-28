@@ -1,0 +1,114 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a Dashboard
+# 2. Update the Dashboard
+# 3. Get the Dashboard using ext_id
+# 4. List all Dashboards
+# 5. List Dashboards with filter
+# 6. List Dashboards with limit
+# 7. List all Dashboards with fetch_all
+# 8. Get global Dashboard settings
+# 9. Upload a Dashboard geoconfiguration file
+# 10. Delete the Dashboard
+
+- name: Dashboard CRUD, info and geoconfiguration playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        geoconfiguration_file_path: "<geoconfiguration_file_path>"
+
+    - name: Create Dashboard
+      nutanix.ncp.ntnx_dashboard_v2:
+        state: present
+        name: "ansible-dashboard"
+        description: "Dashboard created by Ansible"
+        is_home_dashboard: false
+        layout:
+          type: GRID_LAYOUT
+          heading: "Main layout"
+          nodes:
+            - node_info:
+                widget:
+                  widget_info:
+                    widget_config:
+                      type: COUNT_SUMMARY
+                      size: SMALL
+                      entity_type: VM
+                      heading: "VM count"
+                      widget_id: "vm-count-widget"
+      register: created
+
+    - name: Update Dashboard
+      nutanix.ncp.ntnx_dashboard_v2:
+        state: present
+        ext_id: "{{ created.ext_id }}"
+        name: "ansible-dashboard-updated"
+        description: "Updated dashboard description"
+        is_home_dashboard: true
+        layout:
+          type: GRID_LAYOUT
+          heading: "Updated layout"
+          nodes:
+            - node_info:
+                widget:
+                  widget_info:
+                    widget_config:
+                      type: COUNT_SUMMARY
+                      size: LARGE
+                      entity_type: CLUSTER
+                      heading: "Cluster count"
+                      widget_id: "cluster-count-widget"
+      register: updated
+
+    - name: Get the Dashboard using ext_id
+      nutanix.ncp.ntnx_dashboards_info_v2:
+        ext_id: "{{ updated.ext_id }}"
+      register: dashboard_info
+
+    - name: Print Dashboard details
+      ansible.builtin.debug:
+        msg: "{{ dashboard_info }}"
+
+    - name: List all Dashboards
+      nutanix.ncp.ntnx_dashboards_info_v2:
+      register: dashboards_list
+
+    - name: List Dashboards with filter
+      nutanix.ncp.ntnx_dashboards_info_v2:
+        filter: "name eq 'ansible-dashboard-updated'"
+      register: dashboards_filtered
+
+    - name: List Dashboards with limit
+      nutanix.ncp.ntnx_dashboards_info_v2:
+        limit: 1
+      register: dashboards_limited
+
+    - name: List all Dashboards with fetch_all
+      nutanix.ncp.ntnx_dashboards_info_v2:
+        fetch_all: true
+      register: dashboards_all
+
+    - name: Get global Dashboard settings
+      nutanix.ncp.ntnx_dashboards_info_v2:
+        fetch_dashboard_settings: true
+      register: dashboard_settings
+
+    - name: Upload a Dashboard geoconfiguration file
+      nutanix.ncp.ntnx_upload_dashboard_geoconfiguration_v2:
+        path: "{{ geoconfiguration_file_path }}"
+      register: geoconfiguration_upload
+
+    - name: Delete the Dashboard
+      nutanix.ncp.ntnx_dashboard_v2:
+        state: absent
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted
