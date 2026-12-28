@@ -1,0 +1,156 @@
+---
+- name: Start ntnx_trigger_types_info_v2 tests
+  ansible.builtin.debug:
+    msg: "Starting ntnx_trigger_types_info_v2 tests"
+
+########################################################################
+
+- name: List all trigger types
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all trigger types status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response | length > 0
+      - result.total_available_results is defined
+      - result.total_available_results > 0
+    fail_msg: "List all trigger types failed"
+    success_msg: "List all trigger types passed"
+
+########################################################################
+
+- name: Set a known trigger type ext_id from the list for get-by-id tests
+  ansible.builtin.set_fact:
+    test_trigger_type_ext_id: "{{ result.response[0].ext_id }}"
+    test_trigger_type_name: "{{ result.response[0].name }}"
+
+- name: Get trigger type using ext_id
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    ext_id: "{{ test_trigger_type_ext_id }}"
+  register: result_ext_id
+  ignore_errors: true
+
+- name: Get trigger type using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result_ext_id.changed == false
+      - result_ext_id.failed == false
+      - result_ext_id.response is defined
+      - result_ext_id.ext_id == test_trigger_type_ext_id
+      - result_ext_id.response.ext_id == test_trigger_type_ext_id
+      - result_ext_id.response.name == test_trigger_type_name
+    fail_msg: "Get trigger type using ext_id failed"
+    success_msg: "Get trigger type using ext_id passed"
+
+########################################################################
+
+- name: List trigger types with limit
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    limit: 1
+  register: result_limit
+  ignore_errors: true
+
+- name: List trigger types with limit status
+  ansible.builtin.assert:
+    that:
+      - result_limit.changed == false
+      - result_limit.failed == false
+      - result_limit.response is defined
+      - result_limit.response | length == 1
+    fail_msg: "List trigger types with limit failed"
+    success_msg: "List trigger types with limit passed"
+
+########################################################################
+
+- name: List trigger types with filter
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    filter: "isEnabled eq true"
+  register: result_filter
+  ignore_errors: true
+
+- name: List trigger types with filter status
+  ansible.builtin.assert:
+    that:
+      - result_filter.changed == false
+      - result_filter.failed == false
+      - result_filter.response is defined
+      - result_filter.response | selectattr('is_enabled', 'equalto', false) | list | length == 0
+    fail_msg: "List trigger types with filter failed"
+    success_msg: "List trigger types with filter passed"
+
+########################################################################
+
+- name: List trigger types with filter on name
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    filter: "name eq '{{ test_trigger_type_name }}'"
+  register: result_name_filter
+  ignore_errors: true
+
+- name: List trigger types with filter on name status
+  ansible.builtin.assert:
+    that:
+      - result_name_filter.changed == false
+      - result_name_filter.failed == false
+      - result_name_filter.response is defined
+      - result_name_filter.response | length > 0
+      - result_name_filter.response | selectattr('name', 'equalto', test_trigger_type_name) | list | length > 0
+    fail_msg: "List trigger types with filter on name failed"
+    success_msg: "List trigger types with filter on name passed"
+
+########################################################################
+
+- name: List all trigger types with fetch_all
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    fetch_all: true
+  register: result_fetch_all
+  ignore_errors: true
+
+- name: List all trigger types with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result_fetch_all.changed == false
+      - result_fetch_all.failed == false
+      - result_fetch_all.response is defined
+      - result_fetch_all.total_available_results is defined
+      - (result_fetch_all.response | default([]) | length) == (result_fetch_all.total_available_results | int)
+    fail_msg: "List all trigger types with fetch_all failed"
+    success_msg: "List all trigger types with fetch_all passed"
+
+########################################################################
+
+- name: Get trigger type with non-existent ext_id
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: invalid_ext_id_result
+  ignore_errors: true
+
+- name: Get trigger type with non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - invalid_ext_id_result.changed == false
+      - invalid_ext_id_result.failed == true
+      - invalid_ext_id_result.msg == "Api Exception raised while fetching trigger type info using ext_id"
+    fail_msg: "Get trigger type with non-existent ext_id did not fail as expected"
+    success_msg: "Get trigger type with non-existent ext_id failed as expected"
+
+########################################################################
+
+- name: List trigger types with invalid filter property
+  nutanix.ncp.ntnx_trigger_types_info_v2:
+    filter: "invalid_property eq 'test'"
+  register: invalid_filter_result
+  ignore_errors: true
+
+- name: List trigger types with invalid filter property status
+  ansible.builtin.assert:
+    that:
+      - invalid_filter_result.changed == false
+      - invalid_filter_result.failed == true
+      - invalid_filter_result.msg == "Api Exception raised while fetching trigger types info"
+    fail_msg: "List trigger types with invalid filter property did not fail as expected"
+    success_msg: "List trigger types with invalid filter property failed as expected"

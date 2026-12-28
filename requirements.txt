@@ -16,3 +16,4 @@ ntnx-security-py-client==17.7.0.27418
 ntnx-licensing-py-client==17.7.0.27934
 ntnx-multidomain-py-client==17.7.0.27931
 ntnx-monitoring-py-client==17.7.0.27953
+ntnx-devops-py-client==17.7.0.27431
