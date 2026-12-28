@@ -607,3 +607,6 @@ action_groups:
     - ntnx_locations_info_v2
     - ntnx_security_summary_v2
     - ntnx_credential_v2
+    - ntnx_abort_play_v2
+    - ntnx_resume_play_v2
+    - ntnx_plays_info_v2
