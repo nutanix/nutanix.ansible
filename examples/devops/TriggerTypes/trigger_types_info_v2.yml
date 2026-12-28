@@ -1,0 +1,50 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Get a trigger type using ext_id
+# 2. List all trigger types
+# 3. List trigger types with filter
+# 4. List trigger types with limit
+# 5. List all trigger types with fetch_all
+
+- name: Trigger types info playbook. Get and list trigger types.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        trigger_type_ext_id: "<trigger_type_ext_id>"
+
+    - name: Get trigger type using ext_id
+      nutanix.ncp.ntnx_trigger_types_info_v2:
+        ext_id: "{{ trigger_type_ext_id }}"
+      register: result
+
+    - name: Print trigger type details
+      ansible.builtin.debug:
+        msg: "{{ result }}"
+
+    - name: List all trigger types
+      nutanix.ncp.ntnx_trigger_types_info_v2:
+      register: result
+
+    - name: List trigger types with filter
+      nutanix.ncp.ntnx_trigger_types_info_v2:
+        filter: "isEnabled eq true"
+      register: result
+
+    - name: List trigger types with limit
+      nutanix.ncp.ntnx_trigger_types_info_v2:
+        limit: 1
+      register: result
+
+    - name: List all trigger types with fetch_all
+      nutanix.ncp.ntnx_trigger_types_info_v2:
+        fetch_all: true
+      register: result
