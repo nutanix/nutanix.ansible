@@ -1,0 +1,199 @@
+---
+- name: Start playbooks tests
+  ansible.builtin.debug:
+    msg: Start playbooks tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=12)[0] }}"
+
+- name: Set playbook names
+  ansible.builtin.set_fact:
+    playbook_name: "ansible-playbook-{{ random_name }}"
+    playbook_name_updated: "ansible-playbook-{{ random_name }}-updated"
+
+- name: Set facts for tracking created entities
+  ansible.builtin.set_fact:
+    todelete: []
+
+######################### List / Info tests #########################
+
+- name: List all playbooks
+  nutanix.ncp.ntnx_playbooks_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all playbooks status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.total_available_results is defined
+    fail_msg: List all playbooks failed
+    success_msg: List all playbooks passed
+
+- name: List playbooks with limit 1
+  nutanix.ncp.ntnx_playbooks_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List playbooks with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length <= 1
+    fail_msg: List playbooks with limit failed
+    success_msg: List playbooks with limit passed
+
+- name: List all playbooks with fetch_all
+  nutanix.ncp.ntnx_playbooks_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all playbooks with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all playbooks with fetch_all failed
+    success_msg: List all playbooks with fetch_all passed
+
+######################### Validate (dry-run) tests #########################
+
+- name: Validate a playbook using dry-run
+  nutanix.ncp.ntnx_create_or_validate_playbooks_v2:
+    state: present
+    dryrun: true
+    name: "{{ playbook_name }}"
+    description: dry-run validation playbook
+    is_enabled: true
+    type: XPLAY
+    execution_user_metadata:
+      owner_reference_id: "00000000-0000-0000-0000-000000000000"
+    triggers:
+      - display_name: manual_trigger
+        trigger_type_reference:
+          ext_id: "00000000-0000-0000-0000-000000000001"
+    actions:
+      - should_continue_on_failure: false
+        action_payload:
+          display_name: email_action
+          action_type_reference:
+            ext_id: "00000000-0000-0000-0000-000000000002"
+  register: result
+  ignore_errors: true
+
+- name: Validate a playbook using dry-run status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+    fail_msg: Validate a playbook using dry-run did not return a response
+    success_msg: Validate a playbook using dry-run returned a response
+
+######################### Create check_mode tests #########################
+
+- name: Create playbook with check mode enabled
+  nutanix.ncp.ntnx_create_or_validate_playbooks_v2:
+    state: present
+    name: "{{ playbook_name }}"
+    description: check mode playbook
+    is_enabled: true
+    type: XPLAY
+    execution_user_metadata:
+      owner_reference_id: "00000000-0000-0000-0000-000000000000"
+    triggers:
+      - display_name: manual_trigger
+        trigger_type_reference:
+          ext_id: "00000000-0000-0000-0000-000000000001"
+    actions:
+      - should_continue_on_failure: false
+        action_payload:
+          display_name: email_action
+          action_type_reference:
+            ext_id: "00000000-0000-0000-0000-000000000002"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Create playbook with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.response is defined
+      - result.response.name == playbook_name
+      - result.response.description == "check mode playbook"
+    fail_msg: Create playbook with check mode enabled failed
+    success_msg: Create playbook with check mode enabled passed
+
+######################### Negative tests #########################
+
+- name: Get playbook with non-existent ext_id (negative)
+  nutanix.ncp.ntnx_playbooks_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000099"
+  register: result
+  ignore_errors: true
+
+- name: Get playbook with non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get playbook with non-existent ext_id should have failed
+    success_msg: Get playbook with non-existent ext_id failed as expected
+
+######################### Update check_mode tests #########################
+
+- name: Update playbook with check mode enabled
+  nutanix.ncp.ntnx_playbook_v2:
+    state: present
+    ext_id: "00000000-0000-0000-0000-000000000099"
+    name: "{{ playbook_name_updated }}"
+    execution_user_metadata:
+      owner_reference_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Update playbook with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.response is defined
+    fail_msg: Update playbook with check mode enabled failed
+    success_msg: Update playbook with check mode enabled passed
+
+######################### Delete check_mode tests #########################
+
+- name: Delete playbook with check mode enabled
+  nutanix.ncp.ntnx_playbook_v2:
+    state: absent
+    ext_id: "00000000-0000-0000-0000-000000000099"
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Delete playbook with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.msg == "Playbook with ext_id:00000000-0000-0000-0000-000000000099 will be deleted."
+    fail_msg: Delete playbook with check mode enabled failed
+    success_msg: Delete playbook with check mode enabled passed
+
+######################### Cleanup #########################
+
+- name: Delete created playbooks
+  nutanix.ncp.ntnx_playbook_v2:
+    state: absent
+    ext_id: "{{ item }}"
+  loop: "{{ todelete }}"
+  register: result
+  ignore_errors: true
+
+- name: Reset todelete list
+  ansible.builtin.set_fact:
+    todelete: []
