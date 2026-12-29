@@ -255,6 +255,14 @@ options:
               - Only 0 RPO schedules support this field.
             type: bool
             required: false
+          latest_recovery_point_retention_seconds:
+            description:
+              - Duration in seconds that the latest recovery point is retained past its expiry time
+                if the entity is unprotected, deleted, or migrated to another location.
+              - When omitted, the latest recovery point is retained for a minimum of 30 days.
+              - Set to 0 if the latest recovery point should not be retained past its expiry time.
+            type: int
+            required: false
   category_ids:
     description:
       - Specifies the list of external identifiers of categories that must be added to the protection policy.
@@ -519,7 +527,10 @@ from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import env_fallback, missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.constants import Tasks as TASK_CONSTANTS  # noqa: E402
 from ..module_utils.v4.data_policies.api_client import (  # noqa: E402
@@ -627,6 +638,7 @@ def get_module_spec():
         start_time=dict(type="str"),
         sync_replication_auto_suspend_timeout_seconds=dict(type="int"),
         is_replication_paused=dict(type="bool"),
+        latest_recovery_point_retention_seconds=dict(type="int"),
     )
     replication_configurations_spec = dict(
         source_location_label=dict(type="str", required=True),
@@ -718,21 +730,13 @@ def create_protection_policy(module, protection_policies, result):
 
 
 def check_for_idempotency(old_spec, update_spec):
-
-    if len(old_spec.get("replication_configurations", [])) != len(
-        update_spec.get("replication_configurations", [])
-    ):
-        return False
-    for i in range(len(old_spec.get("replication_configurations", []))):
-        old_spec.get("replication_configurations", [])[i].get("schedule", {}).pop(
-            "schedule_ext_id", None
-        )
-        update_spec.get("replication_configurations", [])[i].get("schedule", {}).pop(
-            "schedule_ext_id", None
-        )
-    if old_spec != update_spec:
-        return False
-    return True
+    for key in ("replication_configurations", "replication_locations"):
+        if len(old_spec.get(key) or []) != len(update_spec.get(key) or []):
+            return False
+    remove_param_with_none_value(old_spec)
+    remove_param_with_none_value(update_spec)
+    strip_extra_attrs(old_spec, update_spec)
+    return old_spec == update_spec
 
 
 def update_protection_policy(module, protection_policies, result):
