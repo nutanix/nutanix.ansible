@@ -422,4 +422,3 @@
       - 'result.msg == "state is absent but all of the following are missing: ext_id"'
     success_msg: "Delete network controller with missing external ID failed as expected"
     fail_msg: "Delete network controller with missing external ID did not fail as expected"
-
