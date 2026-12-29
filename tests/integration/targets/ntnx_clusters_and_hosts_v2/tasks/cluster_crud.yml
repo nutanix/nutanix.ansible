@@ -38,17 +38,15 @@
   ansible.builtin.set_fact:
     suffix_name: "ansible-ag"
 
-- name: Set command split for resetting cluster username and password
+- name: Set command for cluster status check
   ansible.builtin.set_fact:
     pe_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
     cluster_status: /usr/local/nutanix/cluster/bin/cluster status
 
-- name: Set command for resetting cluster username and password
+- name: Set cluster status command
   ansible.builtin.set_fact:
-    reset_command: '{{ pe_ssh_cmd }} "{{ reset_username_password }}"'
     cluster_status_command: '{{ pe_ssh_cmd }} "{{ cluster_status }}"'
 
 - name: Create cluster name
@@ -435,11 +433,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Generate spec for aos remote cluster PE PC registration using check mode
   nutanix.ncp.ntnx_pc_registration_v2:
@@ -702,11 +697,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Run PE PC registration
   nutanix.ncp.ntnx_pc_registration_v2:
