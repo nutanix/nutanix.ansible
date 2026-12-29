@@ -347,7 +347,10 @@ from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.iam.api_client import (  # noqa: E402
     get_etag,
@@ -600,14 +603,10 @@ def create_identity_provider(module, identity_providers, result):
 
 
 def check_identity_providers_idempotency(old_spec, update_spec):
-    old = deepcopy(old_spec)
-    new = deepcopy(update_spec)
-    strip_internal_attributes(old)
-    strip_internal_attributes(new)
-    for field in READ_ONLY_ATTRIBUTES:
-        old.pop(field, None)
-        new.pop(field, None)
-    return old == new
+    remove_param_with_none_value(old_spec)
+    remove_param_with_none_value(update_spec)
+    strip_extra_attrs(old_spec, update_spec)
+    return old_spec == update_spec
 
 
 def update_identity_provider(module, identity_providers, result):
@@ -645,8 +644,10 @@ def update_identity_provider(module, identity_providers, result):
         result["response"] = response
         return
 
+    old_spec_dict = strip_internal_attributes(current_spec.to_dict())
+    update_spec_dict = strip_internal_attributes(update_spec.to_dict())
     spec_changed = not check_identity_providers_idempotency(
-        current_spec.to_dict(), update_spec.to_dict()
+        old_spec_dict, update_spec_dict
     )
     sharing_changed = False
     if shared_with_projects is not None or is_shared_with_all is not None:
