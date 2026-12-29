@@ -493,6 +493,11 @@ def create_ova(module, ova, result):
         result["error"] = err
         module.fail_json(msg="Failed generating create ova spec", **result)
 
+    # SpecGenerator picks up Ansible's 'state' param ("present"/"absent")
+    # and sets it on the SDK object; reset so the API does not receive an
+    # invalid enum value (Ova.state is ACTIVE/INACTIVE).
+    spec.state = None
+
     if module.check_mode:
         result["response"] = strip_internal_attributes(spec.to_dict())
         return
@@ -544,12 +549,19 @@ def update_ova(module, ova, result):
 
     etag_value = get_etag(current_spec)
 
+    # Preserve original state before SpecGenerator overwrites it
+    original_state = current_spec.state
+
     sg = SpecGenerator(module)
     default_spec = vmm_sdk.Ova()
     update_spec, err = sg.generate_spec(obj=default_spec)
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating ova update spec", **result)
+
+    # Restore original state so that Ansible's "present"/"absent"
+    # does not leak into the API payload.
+    update_spec.state = original_state
 
     raise_unsupported_update_fields(
         module, current_spec, update_spec, ["project_ext_id"]

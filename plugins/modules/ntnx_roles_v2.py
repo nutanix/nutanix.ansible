@@ -217,6 +217,7 @@ from ..module_utils.v4.utils import (  # noqa: E402
     raise_api_exception,
     raise_unsupported_update_fields,
     strip_internal_attributes,
+    strip_read_only_fields,
 )
 
 SDK_IMP_ERROR = None
@@ -230,6 +231,8 @@ except ImportError:
 
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
+
+READ_ONLY_ATTRIBUTES = ("authoring_scope",)
 
 
 def get_module_spec():
@@ -312,6 +315,7 @@ def update_role(module, result):
         result["response"] = strip_internal_attributes(update_spec.to_dict())
         return
 
+    strip_read_only_fields(update_spec, fields=READ_ONLY_ATTRIBUTES)
     resp = None
     try:
         resp = roles.update_role_by_id(extId=ext_id, body=update_spec)

@@ -76,67 +76,6 @@
     categories: "{{ categories_info.response[:5] | map(attribute='ext_id') | list }}"
 
 ########################################################################################
-# Get bridges from cluster
-########################################################################################
-
-- name: Get bridges from cluster
-  ansible.builtin.shell: |
-    {{ pe_ssh_cmd }} "{{ get_bridges_cmd }}"
-  register: bridges_output
-  ignore_errors: true
-  changed_when: false
-
-- name: Parse bridges from output
-  ansible.builtin.set_fact:
-    cluster_bridges:
-      "{{ bridges_output.stdout_lines | select('match', '^br') | list
-      | unique }}"
-
-- name: Find bridges and get the highest number
-  ansible.builtin.set_fact:
-    br_int_bridges: "{{ cluster_bridges | select('match', '^br[0-9]+$') | list }}"
-
-- name: Calculate next bridge number
-  ansible.builtin.set_fact:
-    max_br_num:
-      "{{ br_int_bridges | map('regex_replace', '^br', '') | map('int') |
-      max | default(-1) }}"
-
-- name: Set new bridge name
-  ansible.builtin.set_fact:
-    new_bridge_name: "br{{ (max_br_num | int) + 1 }}"
-
-- name: Set create bridge command
-  ansible.builtin.set_fact:
-    create_bridge_cmd: "{{ manage_ovs_cmd }} --bridge_name {{ new_bridge_name }}
-      create_single_bridge"
-
-- name: Create new bridge on cluster
-  ansible.builtin.shell: |
-    timeout 180 {{ pe_ssh_cmd }} 'bash -lc "{{ create_bridge_cmd }}"' </dev/null
-  register: create_bridge_output
-  changed_when: false
-
-- name: Get bridges from cluster after creation
-  ansible.builtin.shell: |
-    {{ pe_ssh_cmd }} "{{ get_bridges_cmd }}"
-  register: bridges_output_after
-  changed_when: false
-
-- name: Parse bridges after creation
-  ansible.builtin.set_fact:
-    cluster_bridges_after:
-      "{{ bridges_output_after.stdout_lines | select('match',
-      '^br') | list | unique }}"
-
-- name: Assert new bridge was created
-  ansible.builtin.assert:
-    that:
-      - new_bridge_name in cluster_bridges_after
-    success_msg: "Bridge {{ new_bridge_name }} was successfully created"
-    fail_msg: "Bridge {{ new_bridge_name }} was not found in cluster bridges"
-
-########################################################################################
 # Create Virtual Switch Tests
 ########################################################################################
 
@@ -439,6 +378,67 @@
       "Spec for creating virtual switch from existing bridge generated
       successfully"
     fail_msg: "Spec for creating virtual switch from existing bridge generation failed"
+
+########################################################################################
+# Create a dedicated free bridge AFTER _min/_all VS creates so they cannot claim it
+########################################################################################
+
+- name: Get bridges from cluster
+  ansible.builtin.shell: |
+    {{ pe_ssh_cmd }} "{{ get_bridges_cmd }}"
+  register: bridges_output
+  ignore_errors: true
+  changed_when: false
+
+- name: Parse bridges from output
+  ansible.builtin.set_fact:
+    cluster_bridges:
+      "{{ bridges_output.stdout_lines | select('match', '^br') | list
+      | unique }}"
+
+- name: Find bridges and get the highest number
+  ansible.builtin.set_fact:
+    br_int_bridges: "{{ cluster_bridges | select('match', '^br[0-9]+$') | list }}"
+
+- name: Calculate next bridge number
+  ansible.builtin.set_fact:
+    max_br_num:
+      "{{ br_int_bridges | map('regex_replace', '^br', '') | map('int') |
+      max | default(-1) }}"
+
+- name: Set new bridge name
+  ansible.builtin.set_fact:
+    new_bridge_name: "br{{ (max_br_num | int) + 1 }}"
+
+- name: Set create bridge command
+  ansible.builtin.set_fact:
+    create_bridge_cmd: "{{ manage_ovs_cmd }} --bridge_name {{ new_bridge_name }}
+      create_single_bridge"
+
+- name: Create new bridge on cluster
+  ansible.builtin.shell: |
+    timeout 180 {{ pe_ssh_cmd }} 'bash -lc "{{ create_bridge_cmd }}"' </dev/null
+  register: create_bridge_output
+  changed_when: false
+
+- name: Get bridges from cluster after creation
+  ansible.builtin.shell: |
+    {{ pe_ssh_cmd }} "{{ get_bridges_cmd }}"
+  register: bridges_output_after
+  changed_when: false
+
+- name: Parse bridges after creation
+  ansible.builtin.set_fact:
+    cluster_bridges_after:
+      "{{ bridges_output_after.stdout_lines | select('match',
+      '^br') | list | unique }}"
+
+- name: Assert new bridge was created
+  ansible.builtin.assert:
+    that:
+      - new_bridge_name in cluster_bridges_after
+    success_msg: "Bridge {{ new_bridge_name }} was successfully created"
+    fail_msg: "Bridge {{ new_bridge_name }} was not found in cluster bridges"
 
 - name: Create a virtual switch from an existing bridge
   nutanix.ncp.ntnx_virtual_switch_v2:

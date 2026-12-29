@@ -156,7 +156,7 @@
     description: ansible created acps
     role: "{{ role_ext_id }}"
     authorization_policy_type: USER_DEFINED
-    project_ext_id: "{{ project1.uuid }}"
+    project_ext_id: "{{ default_project.uuid }}"
     entities:
       - images:
           "*":
@@ -193,7 +193,7 @@
       - result.response.description == "ansible created acps"
       - result.response.role == "{{ role_ext_id }}"
       - result.response.authorization_policy_type == "USER_DEFINED"
-      - result.response.project_ext_id == project1.uuid
+      - result.response.project_ext_id == default_project.uuid
       - result.response.entities[0].entity_filter.images["*"]["eq"] == "*"
       - result.response.entities[1].entity_filter.directory_service.uuid.anyof | length == 1
       - result.response.entities[1].entity_filter.directory_service.uuid.anyof[0] == "{{ directory_service_uuid }}"

@@ -49,7 +49,8 @@ options:
   auth_key:
     description:
       - SNMP user authentication key.
-      - Required for create and update operations.
+      - Required for create. Optional for update; when set, forces an update
+        because the value is write-only and cannot be compared for idempotency.
     type: str
   priv_type:
     description:
@@ -59,6 +60,8 @@ options:
   priv_key:
     description:
       - SNMP user encryption key.
+      - Optional for update; when set, forces an update because the value is
+        write-only and cannot be compared for idempotency.
     type: str
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
@@ -402,7 +405,6 @@ def run_module():
         argument_spec=get_module_spec(),
         supports_check_mode=True,
         required_if=[
-            ("state", "present", ("auth_key",)),
             ("state", "absent", ("ext_id",)),
         ],
     )
