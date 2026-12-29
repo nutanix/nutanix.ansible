@@ -37,6 +37,11 @@ options:
             - The external ID of the Volume Group.
         type: str
         required: false
+    expand:
+        description:
+            - Expand related resources when listing or getting a Volume Group.
+        type: str
+        required: false
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_info_v2
@@ -60,13 +65,21 @@ EXAMPLES = r"""
     validate_certs: false
     ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1653
 
-- name: Fetch information about a specific VG
+- name: List volume groups with stats expanded
   nutanix.ncp.ntnx_volume_groups_info_v2:
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     validate_certs: false
-    ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1653
+    expand: "volumeGroupStats($select=*)"
+
+- name: List all volume groups with fetch_all
+  nutanix.ncp.ntnx_volume_groups_info_v2:
+    nutanix_host: "{{ ip }}"
+    nutanix_username: "{{ username }}"
+    nutanix_password: "{{ password }}"
+    validate_certs: false
+    fetch_all: true
 """
 
 RETURN = r"""
@@ -138,6 +151,7 @@ from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
 from ..module_utils.v4.base_info_module import BaseInfoModule  # noqa: E402
 from ..module_utils.v4.spec_generator import SpecGenerator  # noqa: E402
 from ..module_utils.v4.utils import (  # noqa: E402
+    list_entities,
     raise_api_exception,
     strip_internal_attributes,
 )
@@ -147,6 +161,7 @@ from ..module_utils.v4.volumes.api_client import get_vg_api_instance  # noqa: E4
 def get_module_spec():
     module_args = dict(
         ext_id=dict(type="str"),
+        expand=dict(type="str"),
     )
     return module_args
 
@@ -172,14 +187,17 @@ def get_vgs(module, result):
     vgs = get_vg_api_instance(module)
 
     sg = SpecGenerator(module)
-    kwargs, err = sg.get_info_spec(attr=module.params)
+    kwargs, err = sg.get_info_spec(attr=module.params, extra_params=["expand"])
 
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating volume groups info Spec", **result)
 
     try:
-        resp = vgs.list_volume_groups(**kwargs)
+        resp = list_entities(
+            vgs.list_volume_groups,
+            kwargs=kwargs,
+        )
     except Exception as e:
         raise_api_exception(
             module=module,

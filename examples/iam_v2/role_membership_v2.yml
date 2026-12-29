@@ -1,0 +1,116 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a role membership for a user (non-default project)
+# 2. Create a role membership for a user group (default project)
+# 3. Get role membership by external ID
+# 4. List all role memberships
+# 5. List role memberships with filter (roleExtId and projectExtId)
+# 6. List role memberships with limit
+# 7. List all role memberships with fetch_all
+# 8. List all role membership summaries
+# 9. List role membership summaries with filter
+# 10. List role membership summaries with limit
+# 11. List all role membership summaries with fetch_all
+# 12. Delete the created role memberships
+
+- name: Role memberships playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        role_ext_id: "<role_ext_id>"
+        user_ext_id: "<user_ext_id>"
+        user_group_ext_id: "<user_group_ext_id>"
+        idp_ext_id: "<idp_ext_id>"
+        project_ext_id: "<project_ext_id>"
+        default_project_ext_id: "00000000-0000-0000-0000-000000000000"
+
+    - name: Create a role membership for a user with non-default project
+      nutanix.ncp.ntnx_role_membership_v2:
+        state: present
+        role_ext_id: "{{ role_ext_id }}"
+        identity_type: "USER"
+        identity_ext_id: "{{ user_ext_id }}"
+        project_ext_id: "{{ project_ext_id }}"
+        scope_template_name: "ProjectsScopeTemplate"
+        scope_template_name_values:
+          - name: "projectExtId"
+            value: "{{ project_ext_id }}"
+        idp_ext_id: "{{ idp_ext_id }}"
+      register: created_user_membership
+
+    - name: Create a role membership for a user group with default project
+      nutanix.ncp.ntnx_role_membership_v2:
+        state: present
+        role_ext_id: "{{ role_ext_id }}"
+        identity_type: "GROUP"
+        identity_ext_id: "{{ user_group_ext_id }}"
+        scope_template_name: "ProjectsScopeTemplate"
+        scope_template_name_values:
+          - name: "projectExtId"
+            value: "{{ default_project_ext_id }}"
+        idp_ext_id: "{{ idp_ext_id }}"
+      register: created_group_membership
+
+    - name: Get role membership by external ID
+      nutanix.ncp.ntnx_role_memberships_info_v2:
+        ext_id: "{{ created_user_membership.ext_id }}"
+      register: result
+
+    - name: List all role memberships
+      nutanix.ncp.ntnx_role_memberships_info_v2:
+      register: result
+
+    - name: List role memberships with filter by role ext_id and project ext_id
+      nutanix.ncp.ntnx_role_memberships_info_v2:
+        filter: "roleExtId eq '{{ role_ext_id }}' and projectExtId eq '{{ project_ext_id }}'"
+      register: result
+
+    - name: List role memberships with limit
+      nutanix.ncp.ntnx_role_memberships_info_v2:
+        limit: 2
+      register: result
+
+    - name: List all role memberships with fetch_all
+      nutanix.ncp.ntnx_role_memberships_info_v2:
+        fetch_all: true
+      register: result
+
+    - name: List all role membership summaries
+      nutanix.ncp.ntnx_role_membership_summary_info_v2:
+      register: result
+
+    - name: List role membership summaries with filter on project extId
+      nutanix.ncp.ntnx_role_membership_summary_info_v2:
+        filter: "extId eq '{{ project_ext_id }}'"
+      register: result
+
+    - name: List role membership summaries with limit
+      nutanix.ncp.ntnx_role_membership_summary_info_v2:
+        limit: 1
+      register: result
+
+    - name: List all role membership summaries with fetch_all
+      nutanix.ncp.ntnx_role_membership_summary_info_v2:
+        fetch_all: true
+      register: result
+
+    - name: Delete the user role membership
+      nutanix.ncp.ntnx_role_membership_v2:
+        state: absent
+        ext_id: "{{ created_user_membership.ext_id }}"
+      register: result
+
+    - name: Delete the user group role membership
+      nutanix.ncp.ntnx_role_membership_v2:
+        state: absent
+        ext_id: "{{ created_group_membership.ext_id }}"
+      register: result

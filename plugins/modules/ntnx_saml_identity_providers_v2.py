@@ -113,7 +113,7 @@ options:
             - Name ID Policy format.
           required: false
           type: str
-          choices: ["EMAILADDRESS","UNSPECIFIED","X509SUBJECTNAME","WINDOWSDOMAINQUALIFIEDNAME","ENCRYPTED","ENTITY","KERBEROS","PERSISTENT","TRANSIENT",]
+          choices: ["emailAddress","unspecified","X509SubjectName","WindowsDomainQualifiedName","encrypted","entity","kerberos","persistent","transient",]
   custom_attributes:
     description:
       - SAML assertions for list of custom attribute elements.
@@ -347,7 +347,10 @@ from copy import deepcopy  # noqa: E402
 
 from ansible.module_utils.basic import missing_required_lib  # noqa: E402
 
-from ..module_utils.utils import remove_param_with_none_value  # noqa: E402
+from ..module_utils.utils import (  # noqa: E402
+    remove_param_with_none_value,
+    strip_extra_attrs,
+)
 from ..module_utils.v4.base_module_v4 import BaseModuleV4  # noqa: E402
 from ..module_utils.v4.iam.api_client import (  # noqa: E402
     get_etag,
@@ -360,6 +363,7 @@ from ..module_utils.v4.utils import (  # noqa: E402
     raise_unsupported_update_fields,
     reconcile_sharing,
     strip_internal_attributes,
+    strip_read_only_fields,
 )
 
 SDK_IMP_ERROR = None
@@ -374,6 +378,17 @@ except ImportError:
 # Suppress the InsecureRequestWarning
 warnings.filterwarnings("ignore", message="Unverified HTTPS request is being made")
 
+# Server-populated / not accepted on update. Empty provider_id from GET fails
+# API validation (min length 5) if echoed back in the update body.
+READ_ONLY_ATTRIBUTES = (
+    "provider_id",
+    "created_time",
+    "last_updated_time",
+    "created_by",
+    "links",
+    "tenant_id",
+)
+
 
 def get_module_spec():
     idp_metadata_spec = dict(
@@ -385,15 +400,15 @@ def get_module_spec():
         name_id_policy_format=dict(
             type="str",
             choices=[
-                "EMAILADDRESS",
-                "UNSPECIFIED",
-                "X509SUBJECTNAME",
-                "WINDOWSDOMAINQUALIFIEDNAME",
-                "ENCRYPTED",
-                "ENTITY",
-                "KERBEROS",
-                "PERSISTENT",
-                "TRANSIENT",
+                "emailAddress",
+                "unspecified",
+                "X509SubjectName",
+                "WindowsDomainQualifiedName",
+                "encrypted",
+                "entity",
+                "kerberos",
+                "persistent",
+                "transient",
             ],
         ),
     )
@@ -588,10 +603,10 @@ def create_identity_provider(module, identity_providers, result):
 
 
 def check_identity_providers_idempotency(old_spec, update_spec):
-    if old_spec != update_spec:
-        return False
-
-    return True
+    remove_param_with_none_value(old_spec)
+    remove_param_with_none_value(update_spec)
+    strip_extra_attrs(old_spec, update_spec)
+    return old_spec == update_spec
 
 
 def update_identity_provider(module, identity_providers, result):
@@ -614,6 +629,8 @@ def update_identity_provider(module, identity_providers, result):
         module, current_spec, update_spec, ["project_ext_id"]
     )
 
+    strip_read_only_fields(update_spec, fields=READ_ONLY_ATTRIBUTES)
+
     if module.check_mode:
         response = strip_internal_attributes(update_spec.to_dict())
         # Sharing is reconciled via a separate share API, so these are popped
@@ -627,8 +644,10 @@ def update_identity_provider(module, identity_providers, result):
         result["response"] = response
         return
 
+    old_spec_dict = strip_internal_attributes(current_spec.to_dict())
+    update_spec_dict = strip_internal_attributes(update_spec.to_dict())
     spec_changed = not check_identity_providers_idempotency(
-        current_spec.to_dict(), update_spec.to_dict()
+        old_spec_dict, update_spec_dict
     )
     sharing_changed = False
     if shared_with_projects is not None or is_shared_with_all is not None:

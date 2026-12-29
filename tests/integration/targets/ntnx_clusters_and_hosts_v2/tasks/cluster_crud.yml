@@ -38,17 +38,15 @@
   ansible.builtin.set_fact:
     suffix_name: "ansible-ag"
 
-- name: Set command split for resetting cluster username and password
+- name: Set command for cluster status check
   ansible.builtin.set_fact:
     pe_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
     cluster_status: /usr/local/nutanix/cluster/bin/cluster status
 
-- name: Set command for resetting cluster username and password
+- name: Set cluster status command
   ansible.builtin.set_fact:
-    reset_command: '{{ pe_ssh_cmd }} "{{ reset_username_password }}"'
     cluster_status_command: '{{ pe_ssh_cmd }} "{{ cluster_status }}"'
 
 - name: Create cluster name
@@ -62,6 +60,26 @@
     filter: "config/clusterFunction/any(t:t eq Clustermgmt.Config.ClusterFunctionRef'PRISM_CENTRAL')"
   register: result
   ignore_errors: true
+
+
+########################################################################
+
+- name: List all clusters with fetch_all
+  nutanix.ncp.ntnx_clusters_info_v2:
+    fetch_all: true
+  register: fetch_all_ntnx_clusters_info_v2
+  ignore_errors: true
+
+- name: List all clusters with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - fetch_all_ntnx_clusters_info_v2.changed == false
+      - fetch_all_ntnx_clusters_info_v2.failed == false
+      - fetch_all_ntnx_clusters_info_v2.response is defined
+      - fetch_all_ntnx_clusters_info_v2.total_available_results is defined
+      - (fetch_all_ntnx_clusters_info_v2.response | default([]) | length) == (fetch_all_ntnx_clusters_info_v2.total_available_results | int)
+    fail_msg: "Unable to list all clusters with fetch_all"
+    success_msg: "Listed all clusters with fetch_all successfully"
 
 - name: Get prism central external ID
   ansible.builtin.set_fact:
@@ -415,11 +433,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Generate spec for aos remote cluster PE PC registration using check mode
   nutanix.ncp.ntnx_pc_registration_v2:
@@ -682,11 +697,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: Run PE PC registration
   nutanix.ncp.ntnx_pc_registration_v2:
@@ -1437,6 +1449,26 @@
       - result.total_available_results >= 2
     fail_msg: Failed listing hosts
     success_msg: Listed hosts successfully
+
+
+########################################################################
+
+- name: List all hosts with fetch_all
+  nutanix.ncp.ntnx_hosts_info_v2:
+    fetch_all: true
+  register: fetch_all_ntnx_hosts_info_v2
+  ignore_errors: true
+
+- name: List all hosts with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - fetch_all_ntnx_hosts_info_v2.changed == false
+      - fetch_all_ntnx_hosts_info_v2.failed == false
+      - fetch_all_ntnx_hosts_info_v2.response is defined
+      - fetch_all_ntnx_hosts_info_v2.total_available_results is defined
+      - (fetch_all_ntnx_hosts_info_v2.response | default([]) | length) == (fetch_all_ntnx_hosts_info_v2.total_available_results | int)
+    fail_msg: "Unable to list all hosts with fetch_all"
+    success_msg: "Listed all hosts with fetch_all successfully"
 
 - name: Set host related variables
   ansible.builtin.set_fact:

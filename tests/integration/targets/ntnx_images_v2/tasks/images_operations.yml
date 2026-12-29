@@ -15,9 +15,9 @@
 
 - name: Set VM and images names
   ansible.builtin.set_fact:
-    vm_name: "{{ random_name }}_vm_test"
-    iso_image_name: "{{ random_name }}_iso_image_test"
-    disk_image_name: "{{ random_name }}_disk_image_test"
+    vm_name: "{{ random_name }}_ansible_vm_test"
+    iso_image_name: "{{ random_name }}_ansible_iso_image_test"
+    disk_image_name: "{{ random_name }}_ansible_disk_image_test"
 
 - name: Set todelete list
   ansible.builtin.set_fact:
@@ -332,6 +332,7 @@
     source:
       vm_disk_source:
         ext_id: "{{ disk_uuid }}"
+        vm_ext_id: "{{ vm_uuid }}"
     category_ext_ids: "{{ category_ext_id }}"
   register: result
   ignore_errors: true
@@ -432,6 +433,26 @@
       - result.response | length == 2
     fail_msg: "Retrieve all images with limit 2 failed  "
     success_msg: "Retrieve all images with limit 2 passed "
+
+#################################################################################
+
+- name: Retrieve all images with fetch_all
+  nutanix.ncp.ntnx_images_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: Reading Status for fetch_all images
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.total_available_results is defined
+      - result.total_available_results > 0
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: "Retrieve all images with fetch_all failed"
+    success_msg: "Retrieve all images with fetch_all passed"
 
 #################################################################################
 

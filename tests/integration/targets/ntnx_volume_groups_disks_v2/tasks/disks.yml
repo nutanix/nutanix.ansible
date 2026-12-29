@@ -267,6 +267,28 @@
     fail_msg: "Unable to fetch disks"
     success_msg: "Disks fetched successfully"
 
+
+########################################################################
+
+- name: List all volume group disks with fetch_all
+  nutanix.ncp.ntnx_volume_groups_disks_info_v2:
+    volume_group_ext_id: "{{ vg1_uuid }}"
+    fetch_all: true
+  register: fetch_all_ntnx_volume_groups_disks_info_v2
+  ignore_errors: true
+
+- name: List all volume group disks with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - fetch_all_ntnx_volume_groups_disks_info_v2.changed == false
+      - fetch_all_ntnx_volume_groups_disks_info_v2.failed == false
+      - fetch_all_ntnx_volume_groups_disks_info_v2.response is defined
+      - fetch_all_ntnx_volume_groups_disks_info_v2.total_available_results is defined
+      - (fetch_all_ntnx_volume_groups_disks_info_v2.response | default([]) | length) ==
+        (fetch_all_ntnx_volume_groups_disks_info_v2.total_available_results | int)
+    fail_msg: "Unable to list all volume group disks with fetch_all"
+    success_msg: "Listed all volume group disks with fetch_all successfully"
+
 - name: Fetch disks from VG using certain limit
   nutanix.ncp.ntnx_volume_groups_disks_info_v2:
     limit: 1
@@ -284,6 +306,26 @@
 
     fail_msg: "Unable to fetch disks"
     success_msg: "Disks fetched successfully"
+
+- name: List volume group disks with external storage info expanded
+  nutanix.ncp.ntnx_volume_groups_disks_info_v2:
+    volume_group_ext_id: "{{ vg1_uuid }}"
+    expand: "externalStorageInfo"
+  register: result
+  ignore_errors: true
+
+- name: List volume group disks with external storage info expanded status
+  ansible.builtin.assert:
+    that:
+      - result.failed == false
+      - result.changed == false
+      - result.volume_group_ext_id == "{{vg1_uuid}}"
+      - result.response is defined
+      - result.response | length >= 0
+      - result.total_available_results is defined
+      - result.total_available_results == result.response | length
+    fail_msg: "Failed to list volume group disks with external storage info expanded"
+    success_msg: "Successfully listed volume group disks with external storage info expanded"
 
 - name: Fetch certain VG disk
   nutanix.ncp.ntnx_volume_groups_disks_info_v2:

@@ -73,6 +73,8 @@ options:
       - "PULSE_CONFIG"
       - "NAME_SERVER_CONFIG"
       - "RSYSLOG_SERVER_CONFIG"
+      - "REBUILD_RESERVATION_CONFIG"
+      - "RESILIENT_CAPACITY_WARNING_THRESHOLD_CONFIG"
   name_server_ip_list:
     description:
       - List of name servers on a cluster.
@@ -640,6 +642,31 @@ options:
         choices:
           - "ALL"
           - "DEFAULT"
+  rebuild_reservation_config:
+    description:
+      - Rebuild capacity reservation configuration.
+      - Enable rebuild capacity reservation to maintain free space for fault tolerance recovery operations.
+    type: dict
+    required: false
+    suboptions:
+      is_rebuild_reservation_enabled:
+        description:
+          - Enable rebuild capacity reservation.
+        type: bool
+        required: false
+  resilient_capacity_warning_threshold_config:
+    description:
+      - Resilient capacity warning threshold configuration.
+    type: dict
+    required: false
+    suboptions:
+      resilient_capacity_warning_threshold_percentage:
+        description:
+          - Warning threshold percentage for resilient storage capacity.
+          - Valid range is 0 to 100.
+          - When omitted, the API default is used.
+        type: int
+        required: false
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_operations_v2
@@ -741,6 +768,10 @@ EXAMPLES = r"""
     pulse_status:
       is_enabled: false
       pii_scrubbing_level: "DEFAULT"
+    rebuild_reservation_config:
+      is_rebuild_reservation_enabled: true
+    resilient_capacity_warning_threshold_config:
+      resilient_capacity_warning_threshold_percentage: 80
   register: result
 
 - name: Update cluster profile
@@ -1120,8 +1151,10 @@ def create_cluster_profile(module, cluster_profiles, result):
 def check_cluster_idempotency(current_spec, update_spec):
     current_spec = strip_internal_attributes(current_spec.to_dict())
     update_spec = strip_internal_attributes(update_spec.to_dict())
-    users_current_snmp_config = current_spec.get("snmp_config", {}).get("users") or []
-    users_update_snmp_config = update_spec.get("snmp_config", {}).get("users") or []
+    users_current_snmp_config = (current_spec.get("snmp_config") or {}).get(
+        "users"
+    ) or []
+    users_update_snmp_config = (update_spec.get("snmp_config") or {}).get("users") or []
     current_ntp_server_config = current_spec.get("ntp_server_config_list") or []
     update_ntp_server_config = update_spec.get("ntp_server_config_list") or []
 
@@ -1130,9 +1163,9 @@ def check_cluster_idempotency(current_spec, update_spec):
     ) != len(update_ntp_server_config):
         return False
 
-    if current_spec.get("smtp_server", {}).get("server") is not None:
+    if (current_spec.get("smtp_server") or {}).get("server") is not None:
         current_spec["smtp_server"]["server"]["password"] = None
-    if update_spec.get("smtp_server", {}).get("server") is not None:
+    if (update_spec.get("smtp_server") or {}).get("server") is not None:
         update_spec["smtp_server"]["server"]["password"] = None
 
     for user_current, user_update in zip(

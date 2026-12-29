@@ -5,6 +5,8 @@ from __future__ import absolute_import, division, print_function
 
 import json
 import os
+import shutil
+import tempfile
 
 try:
     # Python 3
@@ -510,7 +512,13 @@ def strip_read_only_fields(spec, fields=None):
 
     for field in fields:
         if hasattr(spec, field):
-            delattr(spec, field)
+            try:
+                delattr(spec, field)
+            except AttributeError:
+                # SDK model attributes are backed by properties without a
+                # deleter — set them to None instead so they are omitted
+                # from the serialised body.
+                setattr(spec, field, None)
     return spec
 
 
@@ -540,3 +548,232 @@ def normalize_oneof_marker_values(params, marker_keys):
             elif isinstance(value, list):
                 for item in value:
                     normalize_oneof_marker_values(item, marker_keys)
+
+
+class ListEntitiesResponse(object):
+
+    def __init__(self, data, metadata):
+        self.data = data if data is not None else []
+        self.metadata = metadata
+
+    def to_dict(self):
+        data = []
+        for item in self.data:
+            if hasattr(item, "to_dict"):
+                data.append(item.to_dict())
+            else:
+                data.append(item)
+        total = getattr(self.metadata, "total_available_results", None)
+        return {
+            "data": data,
+            "metadata": {
+                "total_available_results": total,
+            },
+        }
+
+
+def list_entities(
+    list_fn, kwargs=None, fetch_all=False, default_page_size=100, **fixed_kwargs
+):
+    """Call a V4 list API once, or paginate when C(fetch_all) is true.
+
+    Args:
+        list_fn (callable): SDK list method (e.g. ``images.list_images``).
+        kwargs (dict | None): Query kwargs from ``SpecGenerator.get_info_spec``
+            (``_page``, ``_limit``, ``_filter``, ``_fetch_all``, ...).
+        fetch_all (bool): When true, page through the API until all entities
+            are collected. Prefer ``_fetch_all`` from C(kwargs) when present
+            (set by ``get_info_spec``); it is stripped before the SDK call.
+            ``_page`` and ``_limit`` are ignored when paginating; each request
+            uses ``default_page_size`` (API max page size, 100), matching
+            inventory ``fetch_all_vms`` behavior.
+        default_page_size (int): Page size used for each request when
+            C(fetch_all) is true (default 100).
+        **fixed_kwargs: Extra keyword args always passed to ``list_fn``
+            (e.g. parent ext ids for nested lists).
+
+    Returns:
+        The raw SDK response when C(fetch_all) is false, otherwise a
+        :class:`ListEntitiesResponse` aggregating all pages.
+    """
+    kwargs = dict(kwargs or {})
+    fetch_all = bool(kwargs.pop("_fetch_all", fetch_all))
+    call_kwargs = dict(fixed_kwargs)
+    call_kwargs.update(kwargs)
+
+    if not fetch_all:
+        return list_fn(**call_kwargs)
+
+    page_size = default_page_size
+    base_kwargs = {
+        key: value for key, value in kwargs.items() if key not in ("_page", "_limit")
+    }
+    entities = []
+    metadata = None
+    current_page = 0
+
+    while True:
+        page_kwargs = dict(fixed_kwargs)
+        page_kwargs.update(base_kwargs)
+        page_kwargs["_page"] = current_page
+        page_kwargs["_limit"] = page_size
+
+        resp = list_fn(**page_kwargs)
+        page_data = getattr(resp, "data", None) if resp is not None else None
+        if page_data:
+            entities.extend(page_data)
+
+        # Keep API metadata as-is (do not invent total_available_results).
+        metadata = getattr(resp, "metadata", None) if resp is not None else None
+        total_available = getattr(metadata, "total_available_results", None)
+
+        if not page_data:
+            break
+        if total_available is not None and len(entities) >= total_available:
+            break
+        if len(page_data) < page_size:
+            break
+        current_page += 1
+
+    return ListEntitiesResponse(entities, metadata)
+
+
+def snake_to_camel(snake_str, special_cases=None):
+    """
+    Convert snake_case string to camelCase.
+
+    Args:
+        snake_str: The snake_case string to convert
+        special_cases: Optional dict mapping snake_case keys to their camelCase equivalents
+                      for cases where standard conversion doesn't apply
+                      (e.g., {'dir_svc_ext_id': 'dirSvcExtID'} for uppercase acronyms)
+
+    Returns:
+        str: The camelCase version of the input string
+    """
+    if special_cases and snake_str in special_cases:
+        return special_cases[snake_str]
+
+    # Standard snake_case to camelCase conversion
+    components = snake_str.split("_")
+    return components[0] + "".join(x.title() for x in components[1:])
+
+
+def get_api_params_from_spec(
+    spec, module_spec, exclude_params=None, special_cases=None
+):
+    """
+    Get parameters from a spec object converted to camelCase for API calls.
+    Dynamically extracts all parameters from the provided module_spec.
+    Only includes parameters that are not None.
+
+    Args:
+        spec: SDK spec object with snake_case attributes
+        module_spec: Dictionary of module argument spec (from get_module_spec())
+        exclude_params: List of parameter names to exclude (e.g., ['ext_id'])
+        special_cases: Dict mapping snake_case keys to camelCase for special conversions
+
+    Returns:
+        dict: Dictionary with camelCase keys and their values
+    """
+    if exclude_params is None:
+        exclude_params = []
+
+    api_params = {}
+    for param in module_spec.keys():
+        if param in exclude_params:
+            continue
+        value = getattr(spec, param, None)
+        if value is not None:
+            camel_key = snake_to_camel(param, special_cases)
+            api_params[camel_key] = value
+    return api_params
+
+
+def prepare_sdk_download_directory(api_instance, dest):
+    """
+    Point the SDK download_directory at dest's parent when dest is set.
+
+    Call this before the download API so octet-stream responses are written
+    into the intended directory. Creates the parent directory if missing.
+
+    Args:
+        api_instance: SDK API instance with api_client.configuration
+        dest (str|None): Optional destination file path
+
+    Returns:
+        str|None: Absolute parent directory when dest is set, else None
+    """
+    if not dest:
+        return None
+    dest_dir = os.path.dirname(os.path.abspath(dest))
+    if dest_dir and not os.path.isdir(dest_dir):
+        os.makedirs(dest_dir)
+    api_instance.api_client.configuration.download_directory = dest_dir
+    return dest_dir
+
+
+def save_downloaded_response(
+    module,
+    api_instance,
+    data,
+    dest=None,
+    result=None,
+    fail_msg="Failed to determine the downloaded file path",
+    temp_prefix="download_",
+    temp_suffix="",
+):
+    """
+    Normalize a v4 SDK download response into a local file path.
+
+    Handles both:
+    - Binary/file downloads where the SDK already wrote a file and returns
+      data.path (dict key or attribute), e.g. application/octet-stream
+    - Text/bytes bodies (e.g. text/xml) with no path: persist under the
+      configured download_directory, then optionally move to dest
+
+    Args:
+        module: Ansible module
+        api_instance: SDK API instance (for download_directory)
+        data: resp.data from the download API
+        dest (str|None): Optional final destination path
+        result (dict|None): Result dict passed to fail_json on error
+        fail_msg (str): Message when path/content cannot be determined
+        temp_prefix (str): Prefix for tempfile when persisting bytes
+        temp_suffix (str): Suffix for tempfile when persisting bytes
+
+    Returns:
+        str: Final local file path
+    """
+    if result is None:
+        result = {}
+
+    if isinstance(data, dict):
+        downloaded_path = data.get("path")
+    else:
+        downloaded_path = getattr(data, "path", None)
+
+    if not downloaded_path:
+        if isinstance(data, (bytes, bytearray)):
+            content = bytes(data)
+        elif isinstance(data, str):
+            content = data.encode("utf-8")
+        else:
+            content = None
+        if content is None:
+            module.fail_json(msg=fail_msg, **result)
+
+        download_dir = api_instance.api_client.configuration.download_directory
+        if not os.path.isdir(download_dir):
+            os.makedirs(download_dir)
+        fd, downloaded_path = tempfile.mkstemp(
+            prefix=temp_prefix, suffix=temp_suffix, dir=download_dir
+        )
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+
+    downloaded_path = str(downloaded_path)
+    if dest and os.path.abspath(downloaded_path) != os.path.abspath(dest):
+        shutil.move(downloaded_path, dest)
+        downloaded_path = dest
+    return downloaded_path

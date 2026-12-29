@@ -1,0 +1,4 @@
+---
+# Vars-only role dependency for integration tests.
+# Shared task files (e.g. pe_post_create_bootstrap.yml) are included explicitly
+# from IT targets via ansible.builtin.include_tasks.
