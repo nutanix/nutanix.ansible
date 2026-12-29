@@ -46,6 +46,16 @@
             uuid: "313c37c1-6f1d-4520-9245-528e3162af5c"
             IPs:
               - "10.44.77.123"
+          public_network_config:
+            ipv4:
+              ip_subnet:
+                ip:
+                  value: "10.44.76.0"
+                  prefix_length: 32
+                prefix_length: 22
+              default_gateway_ip:
+                value: "10.44.76.1"
+                prefix_length: 32
         api_ip: 10.22.75.43
         api_port: 9440
         username: username
@@ -58,14 +68,15 @@
         description: "object store test"
         domain: "{{ objects.domain }}"
         num_worker_nodes: "{{ objects.num_worker_nodes }}"
-        storage_network_reference: "{{ objects.storage_network_reference.uuid }}"
-        storage_network_vip:
+        infra_network_reference: "{{ objects.storage_network_reference.uuid }}"
+        vip:
           ipv4:
             value: "{{ objects.storage_network_reference.IPs[0] }}"
-        storage_network_dns_ip:
+        dns_ip:
           ipv4:
             value: "{{ objects.storage_network_reference.IPs[1] }}"
         public_network_reference: "{{ objects.public_network_reference.uuid }}"
+        public_network_config: "{{ objects.public_network_config }}"
         public_network_ips:
           - ipv4:
               value: "{{ objects.public_network_reference.IPs[0] }}"

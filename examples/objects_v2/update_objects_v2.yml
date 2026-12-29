@@ -47,11 +47,11 @@
         description: "object store test"
         domain: "{{ objects.domain }}"
         num_worker_nodes: "{{ objects.num_worker_nodes }}"
-        storage_network_reference: "{{ objects.storage_network_reference.uuid }}"
-        storage_network_vip:
+        infra_network_reference: "{{ objects.storage_network_reference.uuid }}"
+        vip:
           ipv4:
             value: "{{ objects.storage_network_reference.IPs[0] }}"
-        storage_network_dns_ip:
+        dns_ip:
           ipv4:
             value: "{{ objects.storage_network_reference.IPs[1] }}"
         public_network_reference: "{{ objects.public_network_reference.uuid }}"

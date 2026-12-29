@@ -55,6 +55,7 @@
       ipv4:
         value: "{{ objects.storage_network_reference.IPs[1] }}"
     public_network_reference: "{{ objects.public_network_reference.uuid }}"
+    public_network_config: "{{ objects.public_network_config }}"
     public_network_ips:
       - ipv4:
           value: "{{ objects.public_network_reference.IPs[0] }}"
@@ -113,19 +114,37 @@
     region: "us-west-1"
     num_worker_nodes: 3
     cluster_ext_id: "00063125-0d92-06e0-185b-ac1f6b6f97e2"
-    storage_network_reference: "13870980-c370-4aa3-846b-f6cb864f61e5"
-    storage_network_vip:
+    infra_network_reference: "13870980-c370-4aa3-846b-f6cb864f61e5"
+    vip:
       ipv4:
         value: "10.30.30.10"
-    storage_network_dns_ip:
+    dns_ip:
       ipv4:
         value: "10.30.30.11"
     public_network_reference: "7f4a6e2b-91c2-4d9e-9f3e-2d8c1c9983a4"
+    public_network_config:
+      ipv4:
+        ip_subnet:
+          ip:
+            value: "10.30.30.0"
+          prefix_length: 24
+        default_gateway_ip:
+          value: "10.30.30.1"
+        dhcp_server_address:
+          value: "10.30.30.2"
+        pool_list:
+          - start_ip:
+              value: "10.30.30.20"
+            end_ip:
+              value: "10.30.30.30"
     public_network_ips:
       - ipv4:
           value: "10.30.30.12"
       - ipv4:
           value: "10.30.30.13"
+    management_network_reference: "7f4a6e2b-91c2-4d9e-9f3e-2d8c1c9983a4"
+    is_high_perf_config_enabled: false
+    should_use_max_lb_for_hybrid_cluster: false
     total_capacity_gi_b: 21474836480
   register: result
   check_mode: true
@@ -145,12 +164,20 @@
       - result.response.domain == "test.domain.nutanix.com"
       - result.response.region == "us-west-1"
       - result.response.num_worker_nodes == 3
-      - result.response.storage_network_reference == "13870980-c370-4aa3-846b-f6cb864f61e5"
-      - result.response.storage_network_vip.ipv4.value == "10.30.30.10"
-      - result.response.storage_network_dns_ip.ipv4.value == "10.30.30.11"
+      - result.response.infra_network_reference == "13870980-c370-4aa3-846b-f6cb864f61e5"
+      - result.response.vip.ipv4.value == "10.30.30.10"
+      - result.response.dns_ip.ipv4.value == "10.30.30.11"
       - result.response.public_network_reference == "7f4a6e2b-91c2-4d9e-9f3e-2d8c1c9983a4"
+      - result.response.public_network_config.ipv4.ip_subnet.ip.value == "10.30.30.0"
+      - result.response.public_network_config.ipv4.default_gateway_ip.value == "10.30.30.1"
+      - result.response.public_network_config.ipv4.dhcp_server_address.value == "10.30.30.2"
+      - result.response.public_network_config.ipv4.pool_list[0].start_ip.value == "10.30.30.20"
+      - result.response.public_network_config.ipv4.pool_list[0].end_ip.value == "10.30.30.30"
       - result.response.public_network_ips[0].ipv4.value == "10.30.30.12"
       - result.response.public_network_ips[1].ipv4.value == "10.30.30.13"
+      - result.response.management_network_reference == "7f4a6e2b-91c2-4d9e-9f3e-2d8c1c9983a4"
+      - result.response.is_high_perf_config_enabled is false
+      - result.response.should_use_max_lb_for_hybrid_cluster is false
       - result.response.total_capacity_gi_b == 21474836480
     success_msg: "Spec for updating object store is generated successfully with check mode"
     fail_msg: "Spec for updating object store is not generated successfully with check mode"
@@ -171,6 +198,7 @@
       ipv4:
         value: "{{ objects.storage_network_reference.IPs[1] }}"
     public_network_reference: "{{ objects.public_network_reference.uuid }}"
+    public_network_config: "{{ objects.public_network_config }}"
     public_network_ips:
       - ipv4:
           value: "{{ objects.public_network_reference.IPs[0] }}"
@@ -195,6 +223,7 @@
       - result.response.storage_network_vip.ipv4.value == "{{ objects.storage_network_reference.IPs[0] }}"
       - result.response.storage_network_dns_ip.ipv4.value == "{{ objects.storage_network_reference.IPs[1] }}"
       - result.response.public_network_reference == "{{ objects.public_network_reference.uuid }}"
+      - result.response.public_network_config.ipv4.ip_subnet.ip.value == "{{ objects.public_network_config.ipv4.ip_subnet.ip.value }}"
       - result.response.public_network_ips[0].ipv4.value == "{{ objects.public_network_reference.IPs[0] }}"
       - result.response.total_capacity_gi_b == {{ objects.total_capacity_gi_b }}
       - result.response.state == "OBJECT_STORE_AVAILABLE"
