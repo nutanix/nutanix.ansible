@@ -15,12 +15,10 @@
     pe_ssh_cmd:
       sshpass -p '{{ clusters[0].pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       {{ clusters[0].pe_username }}@{{ clusters[0].nodes[0].cvm_ip }}
-    reset_username_password: /home/nutanix/prism/cli/ncli user reset-password user-name={{ username_for_tests }} password={{ password_for_tests }}
 
-- name: Set cluster name and reset command
+- name: Set cluster name
   ansible.builtin.set_fact:
     cluster_name: "{{ prefix_name }}_{{ clusters[0].name }}"
-    reset_command: '{{ pe_ssh_cmd }} "{{ reset_username_password }}"'
 
 - name: Generate spec for fetching network info for an unconfigured node using check mode
   nutanix.ncp.ntnx_nodes_network_info_v2:
@@ -409,11 +407,8 @@
     fail_msg: Cluster create failed
     success_msg: Cluster create passed
 
-- name: Reset username and password
-  ansible.builtin.command: "{{ reset_command }}"
-  register: result
-  ignore_errors: true
-  changed_when: result.rc != 0
+- name: Bootstrap PE SSH and admin password after create
+  ansible.builtin.include_tasks: ../../prepare_env/tasks/pe_post_create_bootstrap.yml
 
 - name: List all clusters to get prism central external ID
   nutanix.ncp.ntnx_clusters_info_v2:

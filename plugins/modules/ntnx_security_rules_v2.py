@@ -92,6 +92,10 @@ options:
       - ISOLATION
       - APPLICATION
       - SHAREDSERVICE
+      - CRITICAL
+      - COREINFRASTRUCTURE
+      - ZONE
+      - WORKLOAD
   policy_state:
     description:
       - Whether the policy is just to be saved, applied, monitored.
@@ -101,6 +105,11 @@ options:
       - SAVE
       - MONITOR
       - ENFORCE
+  priority:
+    description:
+      - Priority for the policy. Lower numbers indicate higher priority.
+    required: false
+    type: int
   scope:
     description:
       - Defines the scope of the policy. Currently, ALL_VLAN, VPC_LIST, GLOBAL, and VPC_AS_CATEGORY are supported.
@@ -129,6 +138,7 @@ options:
       name:
         description:
           - Name of the rule.
+          - Required for C(FLEX) rules.
         required: false
         type: str
       description:
@@ -147,6 +157,7 @@ options:
           - INTRA_GROUP
           - MULTI_ENV_ISOLATION
           - SHARED_SERVICE
+          - FLEX
       is_logging_enabled:
         description:
           - Specifies whether hit log is enabled for the rule.
@@ -264,10 +275,12 @@ options:
                     description:
                       - The value of the source subnet.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the source subnet.
                     type: int
+                    default: 32
               src_ipv6_subnet:
                 description:
                   - An unique address that identifies a device on the internet or a local network in IPv6 format.
@@ -277,10 +290,12 @@ options:
                     description:
                       - The IPv6 address of the host.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the network to which this host IPv6 address belongs.
                     type: int
+                    default: 128
               dest_subnet:
                 description:
                   - The destination subnet/IP specification.
@@ -290,10 +305,12 @@ options:
                     description:
                       - The value of the destination subnet.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the destination subnet.
                     type: int
+                    default: 32
               dest_ipv6_subnet:
                 description:
                   - An unique address that identifies a device on the internet or a local network in IPv6 format.
@@ -303,10 +320,12 @@ options:
                     description:
                       - The IPv6 address of the host.
                     type: str
+                    required: true
                   prefix_length:
                     description:
                       - The prefix length of the network to which this host IPv6 address belongs.
                     type: int
+                    default: 128
               src_address_group_references:
                 description:
                   - A list of address group references.
@@ -338,10 +357,12 @@ options:
                     description:
                       - The start port of the TCP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the TCP service.
                     type: int
+                    required: true
               udp_services:
                 description:
                   - The list of UDP services.
@@ -352,10 +373,12 @@ options:
                     description:
                       - The start port of the UDP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the UDP service.
                     type: int
+                    required: true
               icmp_services:
                 description:
                   - Icmp Type Code List.
@@ -366,6 +389,7 @@ options:
                     description:
                       - Icmp service All Allowed.
                     type: bool
+                    default: false
                   type:
                     description:
                       - Icmp service Type. Ignore this field if Type has to be ANY.
@@ -384,6 +408,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -451,10 +476,12 @@ options:
                     description:
                       - The start port of the TCP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the TCP service.
                     type: int
+                    required: true
               udp_services:
                 description:
                   - The list of UDP services.
@@ -465,10 +492,12 @@ options:
                     description:
                       - The start port of the UDP service.
                     type: int
+                    required: true
                   end_port:
                     description:
                       - The end port of the UDP service.
                     type: int
+                    required: true
               icmp_services:
                 description:
                   - Icmp Type Code List.
@@ -479,6 +508,7 @@ options:
                     description:
                       - Icmp service All Allowed.
                     type: bool
+                    default: false
                   type:
                     description:
                       - Icmp service Type. Ignore this field if Type has to be ANY.
@@ -497,6 +527,7 @@ options:
                     description:
                       - Set this field to true if both Type and Code is ANY.
                     type: bool
+                    default: false
                   type:
                     description:
                       - ICMP service Type. Ignore this field if Type has to be ANY.
@@ -546,6 +577,172 @@ options:
                             description:
                               - The reference to the group entity group.
                             type: str
+          flex_rule_spec:
+            description:
+              - The specification of a FLEX rule.
+            required: false
+            type: dict
+            suboptions:
+              action:
+                description:
+                  - Specifies whether traffic matching this FLEX rule should be allowed, denied, or rejected.
+                type: str
+                required: true
+                choices:
+                  - ALLOW
+                  - DENY
+                  - REJECT
+              direction:
+                description:
+                  - Specifies the traffic direction for the FLEX rule.
+                type: str
+                required: true
+                choices:
+                  - IN
+                  - OUT
+                  - IN_OUT
+              should_allow_any_src:
+                description:
+                  - Indicates whether the flex rule should consider all possible sources.
+                type: bool
+                default: false
+              should_allow_any_dst:
+                description:
+                  - Indicates whether the flex rule should consider all possible destinations.
+                type: bool
+                default: false
+              src_entity_group_references:
+                description:
+                  - External identifiers of the entity groups belonging to the source group.
+                type: list
+                elements: str
+              dest_entity_group_references:
+                description:
+                  - External identifiers of the entity groups belonging to the destination group.
+                type: list
+                elements: str
+              src_subnet:
+                description:
+                  - Source IPv4 subnet.
+                type: dict
+                suboptions:
+                  value:
+                    description: The IPv4 address.
+                    type: str
+                    required: true
+                  prefix_length:
+                    description: The prefix length.
+                    type: int
+                    default: 32
+              dest_subnet:
+                description:
+                  - Destination IPv4 subnet.
+                type: dict
+                suboptions:
+                  value:
+                    description: The IPv4 address.
+                    type: str
+                    required: true
+                  prefix_length:
+                    description: The prefix length.
+                    type: int
+                    default: 32
+              service_group_references:
+                description:
+                  - A list of service group references.
+                type: list
+                elements: str
+              is_all_protocol_allowed:
+                description:
+                  - Denotes whether the rule allows traffic for all protocols.
+                type: bool
+              tcp_services:
+                description:
+                  - The list of TCP services.
+                type: list
+                elements: dict
+                suboptions:
+                  start_port:
+                    description: The start port of the TCP service.
+                    type: int
+                    required: true
+                  end_port:
+                    description: The end port of the TCP service.
+                    type: int
+                    required: true
+              udp_services:
+                description:
+                  - The list of UDP services.
+                type: list
+                elements: dict
+                suboptions:
+                  start_port:
+                    description: The start port of the UDP service.
+                    type: int
+                    required: true
+                  end_port:
+                    description: The end port of the UDP service.
+                    type: int
+                    required: true
+              icmp_services:
+                description:
+                  - ICMP Type Code List.
+                type: list
+                elements: dict
+                suboptions:
+                  is_all_allowed:
+                    description:
+                      - Set this field to true if both Type and Code is ANY.
+                    type: bool
+                    default: false
+                  type:
+                    description:
+                      - ICMP service Type. Ignore this field if Type has to be ANY.
+                    type: int
+                  code:
+                    description:
+                      - ICMP service Code. Ignore this field if Code has to be ANY.
+                    type: int
+              icmp_v6_services:
+                description:
+                  - ICMPv6 Type Code List.
+                type: list
+                elements: dict
+                suboptions:
+                  is_all_allowed:
+                    description:
+                      - Set this field to true if both Type and Code is ANY.
+                    type: bool
+                    default: false
+                  type:
+                    description:
+                      - ICMP service Type. Ignore this field if Type has to be ANY.
+                    type: int
+                  code:
+                    description:
+                      - ICMP service Code. Ignore this field if Code has to be ANY.
+                    type: int
+              network_function_reference:
+                description:
+                  - A reference to the network function in the rule.
+                type: str
+              applied_to_entity_group_references:
+                description:
+                  - Reference to the entity group to which the flex rule is applied.
+                type: list
+                elements: str
+              priority:
+                description:
+                  - Priority for the flex rule. Lower number indicates higher priority.
+                type: int
+              ip_version:
+                description:
+                  - IP address scope for the flex rule.
+                type: str
+                choices:
+                  - IPV4
+                  - IPV6
+                  - IPV4_IPV6
 extends_documentation_fragment:
   - nutanix.ncp.ntnx_credentials
   - nutanix.ncp.ntnx_operations_v2
@@ -846,25 +1043,31 @@ def get_module_spec():
         "application_rule_spec": mic_sdk.ApplicationRuleSpec,
         "intra_entity_group_rule_spec": mic_sdk.IntraEntityGroupRuleSpec,
         "multi_env_isolation_rule_spec": mic_sdk.MultiEnvIsolationRuleSpec,
+        "flex_rule_spec": mic_sdk.FlexRuleSpec,
     }
     multi_env_isolation_rule_spec_obj_map = {
         "all_to_all_isolation_group": mic_sdk.AllToAllIsolationGroup,
     }
 
     icmp_service_spec = dict(
-        is_all_allowed=dict(type="bool"),
+        is_all_allowed=dict(type="bool", default=False),
         type=dict(type="int"),
         code=dict(type="int"),
     )
 
     range_spec = dict(
-        start_port=dict(type="int"),
-        end_port=dict(type="int"),
+        start_port=dict(type="int", required=True),
+        end_port=dict(type="int", required=True),
+    )
+
+    ipv6_address_sub_spec = dict(
+        value=dict(type="str", required=True),
+        prefix_length=dict(type="int", default=128),
     )
 
     ip_address_sub_spec = dict(
-        value=dict(type="str"),
-        prefix_length=dict(type="int"),
+        value=dict(type="str", required=True),
+        prefix_length=dict(type="int", default=32),
     )
 
     isolation_rule_spec = dict(
@@ -893,13 +1096,13 @@ def get_module_spec():
             type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
         ),
         src_ipv6_subnet=dict(
-            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv6Address
+            type="dict", options=ipv6_address_sub_spec, obj=mic_sdk.IPv6Address
         ),
         dest_subnet=dict(
             type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
         ),
         dest_ipv6_subnet=dict(
-            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv6Address
+            type="dict", options=ipv6_address_sub_spec, obj=mic_sdk.IPv6Address
         ),
         src_address_group_references=dict(type="list", elements="str"),
         dest_address_group_references=dict(type="list", elements="str"),
@@ -1000,6 +1203,62 @@ def get_module_spec():
         )
     )
 
+    flex_rule_spec = dict(
+        should_allow_any_src=dict(type="bool", default=False),
+        should_allow_any_dst=dict(type="bool", default=False),
+        src_entity_group_references=dict(type="list", elements="str"),
+        dest_entity_group_references=dict(type="list", elements="str"),
+        src_subnet=dict(
+            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
+        ),
+        dest_subnet=dict(
+            type="dict", options=ip_address_sub_spec, obj=mic_sdk.IPv4Address
+        ),
+        service_group_references=dict(type="list", elements="str"),
+        is_all_protocol_allowed=dict(type="bool"),
+        tcp_services=dict(
+            type="list",
+            elements="dict",
+            options=range_spec,
+            obj=mic_sdk.TcpPortRangeSpec,
+        ),
+        udp_services=dict(
+            type="list",
+            elements="dict",
+            options=range_spec,
+            obj=mic_sdk.UdpPortRangeSpec,
+        ),
+        icmp_services=dict(
+            type="list",
+            elements="dict",
+            options=icmp_service_spec,
+            obj=mic_sdk.IcmpTypeCodeSpec,
+        ),
+        icmp_v6_services=dict(
+            type="list",
+            elements="dict",
+            options=icmp_service_spec,
+            obj=mic_sdk.IcmpV6TypeCodeSpec,
+        ),
+        network_function_reference=dict(type="str"),
+        applied_to_entity_group_references=dict(type="list", elements="str"),
+        priority=dict(type="int"),
+        action=dict(
+            type="str",
+            required=True,
+            choices=["ALLOW", "DENY", "REJECT"],
+        ),
+        direction=dict(
+            type="str",
+            required=True,
+            choices=["IN", "OUT", "IN_OUT"],
+        ),
+        ip_version=dict(
+            type="str",
+            choices=["IPV4", "IPV6", "IPV4_IPV6"],
+        ),
+    )
+
     rule_spec = dict(
         two_env_isolation_rule_spec=dict(type="dict", options=isolation_rule_spec),
         application_rule_spec=dict(type="dict", options=application_rule_spec),
@@ -1007,6 +1266,7 @@ def get_module_spec():
         multi_env_isolation_rule_spec=dict(
             type="dict", options=multi_env_isolation_rule_spec
         ),
+        flex_rule_spec=dict(type="dict", options=flex_rule_spec),
     )
 
     policy_rule = dict(
@@ -1022,6 +1282,7 @@ def get_module_spec():
                 "INTRA_GROUP",
                 "MULTI_ENV_ISOLATION",
                 "SHARED_SERVICE",
+                "FLEX",
             ],
         ),
         is_logging_enabled=dict(type="bool"),
@@ -1035,6 +1296,7 @@ def get_module_spec():
                     "application_rule_spec",
                     "intra_entity_group_rule_spec",
                     "multi_env_isolation_rule_spec",
+                    "flex_rule_spec",
                 )
             ],
         ),
@@ -1047,9 +1309,19 @@ def get_module_spec():
         description=dict(type="str"),
         type=dict(
             type="str",
-            choices=["QUARANTINE", "ISOLATION", "APPLICATION", "SHAREDSERVICE"],
+            choices=[
+                "QUARANTINE",
+                "ISOLATION",
+                "APPLICATION",
+                "SHAREDSERVICE",
+                "CRITICAL",
+                "COREINFRASTRUCTURE",
+                "ZONE",
+                "WORKLOAD",
+            ],
         ),
         policy_state=dict(type="str", choices=["SAVE", "MONITOR", "ENFORCE"]),
+        priority=dict(type="int"),
         rules=dict(
             type="list",
             elements="dict",

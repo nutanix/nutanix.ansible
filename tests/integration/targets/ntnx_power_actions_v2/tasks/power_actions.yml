@@ -15,7 +15,7 @@
 
 - name: Set VM name
   ansible.builtin.set_fact:
-    vm_name: "{{ random_name }}_vm_test"
+    vm_name: "{{ random_name }}_ansible_vm_test"
 
 - name: Create VM to test the power actions
   nutanix.ncp.ntnx_vms_v2:
@@ -27,7 +27,7 @@
     disks:
       - backing_info:
           vm_disk:
-            disk_size_bytes: 4294967296
+            disk_size_bytes: 21474836480
             data_source:
               reference:
                 image_reference:
