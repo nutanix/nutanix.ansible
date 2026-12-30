@@ -170,7 +170,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     vpc_reference: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
     name: "test"
@@ -187,7 +187,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     ext_id: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
 
@@ -196,7 +196,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     external_subnet_reference: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
     association:

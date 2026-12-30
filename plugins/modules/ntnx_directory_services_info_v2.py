@@ -53,7 +53,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: result
 
 - name: Fetch directory service by ext_id
@@ -61,7 +61,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "6863c60b-ae9d-5c32-b8c1-2d45b9ba343a"
   register: result
 
@@ -70,7 +70,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     filter: "name eq 'directory_service_name'"
   register: result
 """

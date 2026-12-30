@@ -81,7 +81,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       ext_id: 7147b563-7b80-4be5-96b5-d8ff63187a5c
       vm_ext_id: "521ab899-2398-4a23-62cb-8cd5e46ee5d2"
       ip_address:
@@ -93,7 +93,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       state: absent
       ext_id: 7147b563-7b80-4be5-96b5-d8ff63187a5c
       vm_ext_id: "521ab899-2398-4a23-62cb-8cd5e46ee5d2"

@@ -179,14 +179,14 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
 
 # Fetch all VMs
 - plugin: nutanix.ncp.ntnx_prism_vm_inventory_v2
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   fetch_all_vms: true
 
 # Fetch VMs with pagination
@@ -194,7 +194,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   page: 0
   limit: 80
 
@@ -203,7 +203,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   filter: "startswith(name, 'test_vm')"
 
 # using compose for defining new host variables
@@ -211,7 +211,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   compose:
     ansible_user: "'ansible_user'"
     memory_gb: memory_size_bytes / 1073741824 if memory_size_bytes else 0
@@ -221,7 +221,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   groups:
     # Create a group for powered on VMs.
     powered_on: power_state == 'ON'
@@ -233,7 +233,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   keyed_groups:
     - key: machine_type
       prefix: machine
@@ -250,7 +250,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   auto_create_cluster_groups: false
   keyed_groups:
     - key: cluster_name
@@ -271,7 +271,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   compose:
     # only the address in the 169.254.0.0/16 (APIPA) range
     # VMs without such an address are left without the variable rather than with an
@@ -289,7 +289,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   custom_ansible_host:
     expr: "{vm_name}.nutanix1.{vm_ext_id}.nutanix2.{cluster_name}.nutanix3.{cluster_ext_id}.nutanix4.{vm_description}.com"
 
@@ -297,7 +297,7 @@ EXAMPLES = r"""
 - plugin: nutanix.ncp.ntnx_prism_vm_inventory_v2
   nutanix_host: 10.x.x.x
   nutanix_api_key: api_key
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
 """
 
 import json  # noqa: E402

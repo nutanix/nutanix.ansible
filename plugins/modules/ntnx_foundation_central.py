@@ -306,7 +306,7 @@ EXAMPLES = r"""
     nutanix_host: '{{ pc }}'
     nutanix_username: '{{ username }}'
     nutanix_password: '{{ password }}'
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     cluster_name: test-cls
     common_network_settings:
       cvm_dns_servers:

@@ -47,7 +47,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: clusters
 
 - name: get era clusters using it's name
@@ -55,7 +55,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: "test_cluster"
   register: result
 
@@ -64,7 +64,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "<uuid of cluster>"
   register: result
 """

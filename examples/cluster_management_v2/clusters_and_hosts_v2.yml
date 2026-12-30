@@ -23,7 +23,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Setting Variables
       ansible.builtin.set_fact:
@@ -65,13 +65,15 @@
               ip: "10.0.0.87"
               port: 25
               username: "test"
-              password: "test"
+              password: "<smtp_password>"
               type: "SMTP"
 
     - name: Set reset command
       ansible.builtin.set_fact:
         reset_command:
-          sshpass -p '{{ clusters.pe_password }}' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+          # StrictHostKeyChecking=accept-new trusts a host's key on first connection and stores it in
+          # known_hosts; for production, pre-populate known_hosts with the known CVM host keys instead.
+          sshpass -p '{{ clusters.pe_password }}' ssh -o StrictHostKeyChecking=accept-new
           {{ clusters.pe_username }}@{{ clusters.nodes[0].cvm_ip }}
           /home/nutanix/prism/cli/ncli user reset-password user-name={{ cluster_username }} password={{ cluster_password }}
 

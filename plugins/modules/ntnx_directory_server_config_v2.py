@@ -150,7 +150,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     directory_service_reference: "00062ffc-95ad-19e9-185b-ac1f6b6f97a3"
     matching_criterias:
@@ -167,7 +167,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     ext_id: "b215708c-252f-400c-bc90-2f36242d3d3c"
     directory_service_reference: "00062ffc-95ad-19e9-185b-ac1f6b6f97a3"
@@ -184,7 +184,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     ext_id: "b215708c-252f-400c-bc90-2f36242d3d3c"
   register: result

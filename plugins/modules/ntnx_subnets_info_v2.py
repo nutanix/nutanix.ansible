@@ -58,7 +58,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: result
 
 - name: List subnet using uuid criteria
@@ -66,7 +66,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "{{ subnet_ext_id }}"
   register: result
 
@@ -75,7 +75,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     filter: "name eq '{{ test_subnet_name }}'"
 
 - name: List subnet using filter criteria and filter for cluster uuid
@@ -83,7 +83,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     filter: "clusterReference eq '{{ cluster_uuid }}'"
 """
 RETURN = r"""

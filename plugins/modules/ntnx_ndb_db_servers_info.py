@@ -84,7 +84,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: db_servers
 
 - name: get era db_servers using it's name
@@ -92,7 +92,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: "test_name"
   register: result
 
@@ -101,7 +101,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "<uuid of db_server>"
   register: result
 
@@ -110,7 +110,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     server_ip: "<ip of db_server>"
   register: result
 """

@@ -90,7 +90,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     virtual_switch_mappings:
       - virtual_switch_uuid: "ae3db57a-49ef-471b-8480-b6f03b577af6"
         cluster_uuids:

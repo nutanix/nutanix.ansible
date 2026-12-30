@@ -111,7 +111,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: "Key_Management_Server_1"
     access_information:
       azure_key_vault:
@@ -119,7 +119,7 @@ EXAMPLES = r"""
         key_id: "key_id"
         tenant_id: "d4c8a8e5-91b3-4f7e-8c2e-77d6f4a22f11"
         client_id: "e29f9c62-3e56-41d0-b123-7f8a22c0cdef"
-        client_secret: "7Z3uQ~vO4trhXk8B5M9qjwgT1pR2uC9yD1zF0wX3"
+        client_secret: "YOUR_CLIENT_SECRET"
         credential_expiry_date: "2026-09-01"
 
 - name: Update key management server
@@ -127,7 +127,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
     name: "Key_Management_Server_1_Updated"
     access_information:
@@ -136,7 +136,7 @@ EXAMPLES = r"""
         key_id: "key_id_updated"
         tenant_id: "d4c8a8e5-91b3-4f7e-8c2e-77d6f4a22f11"
         client_id: "e29f9c62-3e56-41d0-b123-7f8a22c0cdef"
-        client_secret: "7Z3uQ~vO4trhXk8B5M9qjwgT1pR2uC9yD1zF0wX3"
+        client_secret: "YOUR_CLIENT_SECRET"
         credential_expiry_date: "2026-09-01"
 
 - name: Delete key management server
@@ -144,7 +144,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
 """

@@ -65,7 +65,7 @@ author:
 EXAMPLES = r"""
 - name: Create min VPC
   ntnx_vpcs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -76,7 +76,7 @@ EXAMPLES = r"""
 
 - name: Create VPC with dns_servers
   ntnx_vpcs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -86,7 +86,7 @@ EXAMPLES = r"""
 
 - name: Create VPC with all specifications
   ntnx_vpcs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -105,7 +105,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vpc_uuid: "{{ vpc_uuid }}"
 """
 

@@ -134,14 +134,14 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
 
 # Fetch all hosts
 - plugin: nutanix.ncp.ntnx_prism_host_inventory_v2
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   fetch_all_hosts: true
 
 # Fetch hosts with pagination
@@ -149,7 +149,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   page: 0
   limit: 80
 
@@ -158,7 +158,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   filter: "startswith(hostName, 'prod')"
 
 # using compose for defining new host variables
@@ -166,7 +166,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   compose:
     ansible_user: "'ansible_user'"
     memory_gb: memory_size_bytes / 1073741824 if memory_size_bytes else 0
@@ -177,7 +177,7 @@ EXAMPLES = r"""
   nutanix_host: 10.x.x.x
   nutanix_username: admin
   nutanix_password: password
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   groups:
     high_memory: (memory_size_bytes / 1073741824) > 100 # > 100GB
     low_memory: (memory_size_bytes / 1073741824) <= 100 # <= 100GB
@@ -186,7 +186,7 @@ EXAMPLES = r"""
 - plugin: nutanix.ncp.ntnx_prism_host_inventory_v2
   nutanix_host: 10.x.x.x
   nutanix_api_key: api_key
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
 """
 
 import json  # noqa: E402

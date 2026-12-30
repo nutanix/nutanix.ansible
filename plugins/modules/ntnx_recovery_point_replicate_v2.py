@@ -80,7 +80,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "1ca2963d-77b6-453a-ae23-2c19e7a954a3"
     pc_ext_id: "63bebabf-744c-48ff-a6d7-cb028707f972"
     cluster_ext_id: "000620a9-8183-2553-1fc3-ac1f6b6029c1"

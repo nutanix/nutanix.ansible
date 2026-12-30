@@ -296,7 +296,7 @@ EXAMPLES = r"""
   ntnx_subnets:
     state: present
     nutanix_host: "{{ ip }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     name: VLAN subnet with IPAM IP pools and DHCP
@@ -325,7 +325,7 @@ EXAMPLES = r"""
   ntnx_subnets:
     state: present
     nutanix_host: "{{ ip }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     name: " External subnet with NAT "
@@ -348,7 +348,7 @@ EXAMPLES = r"""
   ntnx_subnets:
     state: present
     nutanix_host: "{{ ip }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     name: Overlay Subnet with IP_pools and DHCP
@@ -375,7 +375,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     subnet_uuid: "{{ subnet_uuid }}"
 """
 

@@ -7,12 +7,12 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
 
   tasks:
     - name: Create ACP with all specifications
       nutanix.ncp.ntnx_acps:
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         nutanix_host: "{{ IP }}"
         nutanix_username: "{{ username }}"

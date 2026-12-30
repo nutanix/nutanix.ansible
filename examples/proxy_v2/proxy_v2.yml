@@ -38,7 +38,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       # Proxy URL with embedded credentials
       https_proxy: "http://proxyuser:proxypass@proxy.example.com:3128"
       # Or use separate credentials
@@ -89,7 +89,7 @@
       nutanix.ncp.ntnx_vpcs_info_v2:
         https_proxy: "http://proxy.example.com:3128"
         proxy_username: "myproxyuser"
-        proxy_password: "myproxypassword"
+        proxy_password: "<proxy_password>"
       register: vpcs_result
 
     - name: Display VPCs count
@@ -126,7 +126,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       # Note: https_proxy is NOT set here, so env vars will be used if set in environment variables
 
   tasks:

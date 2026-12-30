@@ -87,7 +87,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "d7db5aa1-34cc-4f96-a436-eb2d85c7ff9e"
     vm_ext_id: "9a1aa5ca-20ff-4703-672a-f41ad0a401b9"
     name: test-gpu
@@ -100,7 +100,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "d7db5aa1-34cc-4f96-a436-eb2d85c7ff9e"
     vm_ext_id: "9a1aa5ca-20ff-4703-672a-f41ad0a401b9"
     state: absent

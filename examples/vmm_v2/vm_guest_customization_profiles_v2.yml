@@ -16,7 +16,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Create VM Guest Customization Profile with sysprep params (Workgroup,DHCP)
       nutanix.ncp.ntnx_vm_guest_customization_profile_v2:
@@ -31,7 +31,7 @@
                   computer_name:
                     use_vm_name: {}
                   timezone: "Pacific Standard Time"
-                  administrator_password: "admin123"
+                  administrator_password: "<administrator_password>"
                   registered_owner: "admin"
                   registered_organization: "admin"
                 locale_settings:
@@ -89,13 +89,13 @@
                   computer_name:
                     must_provide_during_deployment: {}
                   timezone: "UTC"
-                  administrator_password: "admin123"
+                  administrator_password: "<administrator_password>"
                 workgroup_or_domain_info:
                   domain_settings:
                     credentials:
                       domain_name: "domain.example.local"
                       username: "admin"
-                      password: "admin123"
+                      password: "<password>"
                 network_settings:
                   nic_config_list:
                     - dns_config:

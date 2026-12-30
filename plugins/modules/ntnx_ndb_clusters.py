@@ -147,7 +147,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: "cluster_name"
     desc: "cluster_desc"
     name_prefix: "cluster_name_prefix"
@@ -176,7 +176,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "cluster_uuid"
     name: newname
     desc: newdesc
@@ -186,7 +186,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "cluster_uuid"
     state: absent
 """

@@ -77,7 +77,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     time_machine_uuid: "<time_machine-uuid>"
     cluster:
       name: "<cluster-uuid>"
@@ -90,7 +90,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     time_machine_uuid: "<time_machine-uuid>"
     cluster:
       name: "<cluster-uuid>"
@@ -103,7 +103,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     time_machine_uuid: "<time_machine-uuid>"
     cluster:

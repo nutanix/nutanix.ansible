@@ -69,7 +69,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     policy_references:
       - "ac8e7c8a-3e6f-4f2a-8d2b-9f3a6b6f97e2"
       - "18dbfce0-f7e1-4b19-a9e6-43b0be8c2507"
@@ -82,7 +82,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     path: "/tmp/network_security_policies_export.flw"
   register: result
   ignore_errors: true
@@ -92,7 +92,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: result
   ignore_errors: true
 """

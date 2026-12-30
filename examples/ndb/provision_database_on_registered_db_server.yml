@@ -7,7 +7,7 @@
       nutanix_host: <ndb-era-server-ip>
       nutanix_username: <username>
       nutanix_password: <password>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
 
   tasks:
     - name: Create single instance postgres database on registered db server vm

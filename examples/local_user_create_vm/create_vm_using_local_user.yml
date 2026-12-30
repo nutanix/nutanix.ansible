@@ -20,7 +20,7 @@
       nutanix_host: # Please provide your PC IP (10.1.2.3)
       nutanix_username: # Please provide local user username created by create_local_user_and_entities.yml (ex. "demo_user")
       nutanix_password: # Please provide local user password created by create_local_user_and_entities.yml (ex. "password")
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Set suffix
       ansible.builtin.set_fact:

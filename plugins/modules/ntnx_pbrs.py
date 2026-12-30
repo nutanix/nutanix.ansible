@@ -184,7 +184,7 @@ EXAMPLES = r"""
 
 - name: create PBR with vpc name with any source or destination or protocol with deny action
   ntnx_pbrs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -203,7 +203,7 @@ EXAMPLES = r"""
 
 - name: create PBR with vpc uuid with source Any and destination external and allow action with protocol number
   ntnx_pbrs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -223,7 +223,7 @@ EXAMPLES = r"""
 
 - name: create PBR with vpc name with source external and destination network with reroute action and  tcp port rangelist
   ntnx_pbrs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -246,7 +246,7 @@ EXAMPLES = r"""
 
 - name: create PBR with vpc name with source network and destination external with reroute action and  udp port rangelist
   ntnx_pbrs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -269,7 +269,7 @@ EXAMPLES = r"""
 
 - name: create PBR with vpc name with source network and destination external with reroute action and icmp
   ntnx_pbrs:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
@@ -296,7 +296,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     pbr_uuid: "{{ item }}"
 """
 

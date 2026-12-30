@@ -22,7 +22,7 @@
       nutanix_host: # Please provide your PC IP (10.1.2.3)
       nutanix_username: # Please provide user username ("admin")
       nutanix_password: # Please provide user password ("password")
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Set variables
       ansible.builtin.set_fact:

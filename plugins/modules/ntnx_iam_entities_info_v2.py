@@ -51,7 +51,7 @@ EXAMPLES = r"""
   nutanix_host: <pc_ip>
   nutanix_username: <user>
   nutanix_password: <pass>
-  validate_certs: false
+  validate_certs: true  # set to false for clusters using a self-signed certificate
   register: result
   ignore_errors: true
 
@@ -60,7 +60,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     filter: "name eq 'entity_name'"
   register: result
   ignore_errors: true
@@ -70,7 +70,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     limit: 1
   register: result
   ignore_errors: true
@@ -80,7 +80,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "dc774897-3bfa-437b-53bb-c97e192029c4"
   register: result
   ignore_errors: true

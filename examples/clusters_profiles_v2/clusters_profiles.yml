@@ -25,7 +25,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Setting Variables
       ansible.builtin.set_fact:
@@ -63,7 +63,7 @@
                     value: "smtp.example.com"
                 port: 465
                 username: "smtp-user"
-                password: "smtp-password"
+                password: "<smtp_password>"
               type: "SSL"
             nfs_subnet_whitelist: ["10.0.0.11/255.255.255.255"]
             snmp_config:
@@ -92,7 +92,7 @@
                   engine_id: "0x1234567890abcdef12"
                   version: "V2"
                   reciever_name: "trap-receiver"
-                  community_string: "snmp-server community public RO 192.168.1.0 255.255.255.0"
+                  community_string: "snmp-server community <snmp_community> RO 192.168.1.0 255.255.255.0"
             rsyslog_server_list:
               - server_name: "testServer1"
                 ip_address:
@@ -146,7 +146,7 @@
                     value: "smtp.example.com"
                 port: 465
                 username: "smtp-user"
-                password: "smtp-password"
+                password: "<smtp_password>"
               type: "SSL"
             nfs_subnet_whitelist: ["10.0.0.11/255.255.255.255"]
             snmp_config:
@@ -175,7 +175,7 @@
                   engine_id: "0x1234567890abcdef12"
                   version: "V2"
                   reciever_name: "trap-receiver"
-                  community_string: "snmp-server community public RO 192.168.1.0 255.255.255.0"
+                  community_string: "snmp-server community <snmp_community> RO 192.168.1.0 255.255.255.0"
             rsyslog_server_list:
               - server_name: "testServer1"
                 ip_address:
