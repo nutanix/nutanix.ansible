@@ -428,6 +428,11 @@ def create_image(module, result):
         result["error"] = err
         module.fail_json(msg="Failed generating create Image Spec", **result)
 
+    # SpecGenerator picks up Ansible's 'state' param ("present"/"absent")
+    # and sets it on the SDK object; reset so the API does not receive an
+    # invalid enum value (Image.state is ACTIVE/INACTIVE).
+    spec.state = None
+
     vm_disk_source = (module.params.get("source") or {}).get("vm_disk_source") or {}
     if vm_disk_source.get("ext_id") and not vm_disk_source.get("vm_ext_id"):
         module.deprecate(
@@ -483,11 +488,18 @@ def update_image(module, result):
 
     current_spec = get_image(module, images, ext_id=ext_id)
 
+    # Preserve original state before SpecGenerator overwrites it
+    original_state = current_spec.state
+
     sg = SpecGenerator(module)
     update_spec, err = sg.generate_spec(obj=deepcopy(current_spec))
     if err:
         result["error"] = err
         module.fail_json(msg="Failed generating image update spec", **result)
+
+    # Restore original state so that Ansible's "present"/"absent"
+    # does not leak into the API payload.
+    update_spec.state = original_state
 
     raise_unsupported_update_fields(
         module, current_spec, update_spec, ["project_ext_id"]

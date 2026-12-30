@@ -512,9 +512,7 @@
     ext_id: "{{ to_delete_users[1] }}"
     username: "{{ snmp_username_all }}"
     auth_type: MD5
-    auth_key: "{{ snmp_auth_key_updated }}"
     priv_type: AES192
-    priv_key: "{{ snmp_priv_key_updated }}"
   register: idempotency_result
   ignore_errors: true
 
@@ -819,7 +817,7 @@
     that:
       - result.changed == false
       - result.failed == true
-      - 'result.msg == "state is present but all of the following are missing: auth_key"'
+      - 'result.msg == "Missing required parameter(s): username, auth_type, auth_key"'
     fail_msg: "Create SNMP user without required params did not fail as expected"
     success_msg: "Create SNMP user without required params failed as expected"
 

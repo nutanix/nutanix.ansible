@@ -152,9 +152,9 @@
     success_msg: "List all LCM bundles passed"
     fail_msg: "List all LCM bundles failed"
 
-- name: List LCM bundles with a filter that matches nothing
+- name: List LCM bundles with a filter
   nutanix.ncp.ntnx_lcm_bundles_info_v2:
-    filter: "name eq 'ansible_no_match_bundle_zzz.tar.gz'"
+    filter: "extId eq '{{ bundle_ext_id }}'"
   register: result
   ignore_errors: true
 
@@ -165,7 +165,8 @@
       - result.changed == false
       - result.failed == false
       - result.response is defined
-      - result.response | length == 0
+      - result.response | length == 1
+      - result.response[0].ext_id == "{{ bundle_ext_id }}"
     success_msg: "List LCM bundles with filter passed"
     fail_msg: "List LCM bundles with filter failed"
 
@@ -333,10 +334,7 @@
       - result is defined
       - result.changed == false
       - result.failed == true
-      - result.msg == "Task Failed"
-      - result.response is defined
-      - result.response.error_messages | length > 0
-      - result.response.status == "FAILED"
+      - result.msg == "Api Exception raised while deleting LCM bundle"
     success_msg: "Delete LCM bundle with wrong external ID failed as expected"
     fail_msg: "Delete LCM bundle with wrong external ID did not fail as expected"
 

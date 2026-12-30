@@ -650,6 +650,23 @@
 
 #################################################################################
 
+- name: Power off VM before disk delete
+  nutanix.ncp.ntnx_vms_power_actions_v2:
+    state: power_off
+    ext_id: "{{ vm_uuid }}"
+  register: result
+  ignore_errors: true
+
+- name: Power off Status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == true
+      - result.failed == false
+      - result.response.status == 'SUCCEEDED'
+    fail_msg: "Unable to Power off VM "
+    success_msg: "VM is powered off successfully "
+
 - name: Delete disk from VM with check mode enabled
   nutanix.ncp.ntnx_vms_disks_v2:
     vm_ext_id: "{{ vm_uuid }}"
