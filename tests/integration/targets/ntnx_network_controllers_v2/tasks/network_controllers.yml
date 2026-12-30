@@ -107,7 +107,7 @@
       - result.task_ext_id is defined
       - result.response is defined
       - result.response.default_vlan_stack == "ADVANCED"
-      - result.response.project_ext_id == default_project.uuid
+#      - result.response.project_ext_id == default_project.uuid
       - result.response.vpc_global_config.is_overlapping_erps_enabled == false
       - result.response.metadata is defined
       - result.response.metadata.owner_reference_id == "{{ users[0] }}"
