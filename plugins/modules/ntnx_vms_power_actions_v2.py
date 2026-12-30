@@ -111,7 +111,7 @@ EXAMPLES = r"""
 - name: Power on a VM
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -122,7 +122,7 @@ EXAMPLES = r"""
 - name: Power off a VM
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -133,7 +133,7 @@ EXAMPLES = r"""
 - name: Reset a VM
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -144,7 +144,7 @@ EXAMPLES = r"""
 - name: Shutdown a VM using ACPI
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -155,7 +155,7 @@ EXAMPLES = r"""
 - name: Shutdown a VM using NGT
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -166,7 +166,7 @@ EXAMPLES = r"""
 - name: Reboot a VM using ACPI
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -177,7 +177,7 @@ EXAMPLES = r"""
 - name: Reboot a VM using NGT
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"
@@ -191,7 +191,7 @@ EXAMPLES = r"""
 - name: Power on a VM with guest power state transition configuration
   nutanix.ncp.ntnx_vms_power_actions_v2:
       nutanix_host: "{{ ip }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
       ext_id: "0005a7b8-0b0b-4b3b-0000-000000000000"

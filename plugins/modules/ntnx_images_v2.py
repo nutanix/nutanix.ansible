@@ -203,7 +203,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: my-image
     description: My image
     type: DISK_IMAGE
@@ -232,7 +232,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: 98b9dc89-be08-3c56-b554-692b8b676fd1
     name: updated-image
     description: Updated image
@@ -243,7 +243,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: 98b9dc89-be08-3c56-b554-692b8b676fd1
     state: absent
 """

@@ -15,7 +15,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         wait: true
         name: test-ansible
@@ -46,7 +46,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: absent
         rule_uuid: "{{ pr.rule_uuid }}"
 
@@ -55,7 +55,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         wait: true
         name: test-ansible-1
@@ -101,7 +101,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         wait: true
         rule_uuid: "{{ result.rule_uuid }}"
@@ -147,7 +147,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         rule_uuid: "{{ pr.rule_uuid }}"
       register: result
 
@@ -160,6 +160,6 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: absent
         rule_uuid: "{{ pr.rule_uuid }}"

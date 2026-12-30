@@ -67,7 +67,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: profiles
 
 - name: List Database_Parameter profiles
@@ -75,7 +75,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     profile_type: Database_Parameter
   register: result
 
@@ -84,7 +84,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     profile_type: Network
   register: result
 
@@ -93,7 +93,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     profile_type: Compute
   register: result
 
@@ -102,7 +102,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     profile_type: Software
   register: result
 
@@ -111,7 +111,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: "test_name"
   register: result
 
@@ -121,7 +121,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "<uuid of profile>"
     latest_version: true
   register: result

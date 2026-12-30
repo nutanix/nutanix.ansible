@@ -113,7 +113,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vm_ext_id: "12345678-1234-1234-1234-123456789012"
     migrate_disks:
       all_disks_migration_plan:
@@ -125,7 +125,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vm_ext_id: "12345678-1234-1234-1234-123456789012"
     migrate_disks:
       migration_plans:

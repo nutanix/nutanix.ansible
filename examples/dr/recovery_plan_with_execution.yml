@@ -19,7 +19,7 @@
         nutanix_host: <pcip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         name: example-rp
         desc: recovery plan desc
@@ -80,7 +80,7 @@
         nutanix_host: <pcip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         name: example-rp-updated
         desc: recovery plan desc updated
@@ -121,7 +121,7 @@
         nutanix_host: <pcip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         plan_uuid: "{{ recovery_plan.plan_uuid }}"
       register: recovery_plan_info
 
@@ -135,7 +135,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         state: present
         name: test-failover-123
         recovery_plan:
@@ -157,7 +157,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         job_uuid: "{{ migrate_job.job_uuid }}"
       register: result
       ignore_errors: true
@@ -173,7 +173,7 @@
         nutanix_host: <pc-ip>
         nutanix_username: <pc-username>
         nutanix_password: <pc-password>
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         job_uuid: "{{ migrate_job.job_uuid }}"
         plan_uuid: "{{ recovery_plan.plan_uuid }}"
         state: absent

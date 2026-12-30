@@ -165,7 +165,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     idp_id: "40fe7aeb-f420-5aee-ba42-cfc2369bc1ec"
     user_type: LOCAL
     username: "ssptest111@qa.nucalm.io"
@@ -180,7 +180,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "27892065-1d1b-5d66-ab17-a26038088b17"
     first_name: "firstNameUpdated"
     last_name: "lastNameUpdated"
@@ -191,7 +191,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     user_type: SAML
     username: "user_test"
     idp_id: "40fe7aeb-f420-5aee-ba42-cfc2369bc1ec"
@@ -201,7 +201,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     user_type: LDAP
     username: "user_test"
     idp_id: "40fe7aeb-f420-5aee-ba42-cfc2369bc1ec"
@@ -211,7 +211,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     user_type: SERVICE_ACCOUNT
     username: "service_acc_1"
     email_id: "service_acc_1@email.com"
@@ -223,7 +223,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "87892065-1d1b-5d66-ab17-a26038488b17"
     email_id: "service_acc_1_updated@email.com"
     description: "description_1_updated"

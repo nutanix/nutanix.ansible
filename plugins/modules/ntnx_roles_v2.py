@@ -101,7 +101,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     display_name: "Display_Name_Test"
     description: test-ansible-role-1-desc
@@ -115,7 +115,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
     display_name: "Display_Name_Test_Updated"
@@ -128,7 +128,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
 """

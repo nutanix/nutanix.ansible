@@ -48,7 +48,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: route_tables
 
 - name: Fetch route table by external_id
@@ -56,7 +56,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "251d4a4f-244f-4c84-70a9-8c8f68f9dff0"
   register: route_table
 
@@ -65,7 +65,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     filter: vpcReference eq '251d4a4f-244f-4c84-70a9-8c8f68f9dff0'
   register: route_tables_filter
 """

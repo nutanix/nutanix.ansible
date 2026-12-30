@@ -15,7 +15,7 @@
       nutanix_host: <pc_ip>
       nutanix_username: <user>
       nutanix_password: <pass>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Setting Variables
       ansible.builtin.set_fact:
@@ -32,7 +32,9 @@
           ipv4:
             value: "{{ trap_v2_ip }}"
         version: V2
-        community_string: "public"
+        # Avoid well-known community names like "public"/"private"; use a hard-to-guess value
+        # and restrict access to your monitoring hosts. Prefer SNMP V3 (auth + privacy) where supported.
+        community_string: "<snmp_community_string>"
         port: 162
         protocol: UDP
       register: result
@@ -88,7 +90,9 @@
           ipv4:
             value: "{{ trap_v2_ip }}"
         version: V2
-        community_string: "public"
+        # Avoid well-known community names like "public"/"private"; use a hard-to-guess value
+        # and restrict access to your monitoring hosts. Prefer SNMP V3 (auth + privacy) where supported.
+        community_string: "<snmp_community_string>"
         port: 163
         protocol: UDP
       register: result

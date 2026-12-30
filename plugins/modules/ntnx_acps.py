@@ -120,7 +120,7 @@ author:
 EXAMPLES = r"""
 - name: Create min ACP
   ntnx_acps:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"
@@ -132,7 +132,7 @@ EXAMPLES = r"""
 
 - name: Create ACP with user reference
   ntnx_acps:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"
@@ -145,7 +145,7 @@ EXAMPLES = r"""
 
 - name: Create ACP with user ad user group reference
   ntnx_acps:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"
@@ -160,7 +160,7 @@ EXAMPLES = r"""
 
 - name: Create ACP with all specifications
   ntnx_acps:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"

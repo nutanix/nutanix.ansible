@@ -147,7 +147,7 @@ Example 1: sample inventory file without using custom_ansible_host
 if nutanix_hostname, nutanix_username, nutanix_password are not set, values will be taken from environment variables
 inventory file starts from here
 plugin: nutanix.ncp.ntnx_prism_vm_inventory
-validate_certs: false
+validate_certs: true  # set to false for clusters using a self-signed certificate
 data: { offset: 0, length: 20 }
 fetch_all_vms: false
 groups:
@@ -163,7 +163,7 @@ Example 2: sample inventory file with using custom_ansible_host
 if nutanix_hostname, nutanix_username, nutanix_password are not set, values will be taken from environment variables
 inventory file starts from here
 plugin: nutanix.ncp.ntnx_prism_vm_inventory
-validate_certs: false
+validate_certs: true  # set to false for clusters using a self-signed certificate
 data: { offset: 0, length: 20 }
 fetch_all_vms: false
 groups:
@@ -183,7 +183,7 @@ default() falls back to the single address already in ansible_host, and
 select('string') drops it when the VM has no IP at all
 inventory file starts from here
 plugin: nutanix.ncp.ntnx_prism_vm_inventory
-validate_certs: false
+validate_certs: true  # set to false for clusters using a self-signed certificate
 data: { offset: 0, length: 20 }
 compose:
   # only the address in the 169.254.0.0/16 (APIPA) range

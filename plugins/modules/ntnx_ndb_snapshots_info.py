@@ -63,7 +63,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
   register: snapshots
 
 - name: get era snapshots using it's id
@@ -71,7 +71,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "<uuid of snapshot>"
   register: result
 
@@ -80,7 +80,7 @@ EXAMPLES = r"""
     nutanix_host: "<ndb_era_ip>"
     nutanix_username: "<ndb_era_username>"
     nutanix_password: "<ndb_era_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     uuid: "<uuid of snapshot>"
     get_files: true
   register: result

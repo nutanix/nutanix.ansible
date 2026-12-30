@@ -8,7 +8,7 @@
         nutanix_host: "{{ pc }}"
         nutanix_username: "{{ username }}"
         nutanix_password: "{{ password }}"
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         imaged_node_uuid: <node-uuid>
       register: output
 
@@ -17,7 +17,7 @@
         nutanix_host: "{{ pc }}"
         nutanix_username: "{{ username }}"
         nutanix_password: "{{ password }}"
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         filters:
           node_state: STATE_IMAGING
       register: output
@@ -27,7 +27,7 @@
         nutanix_host: "{{ pc }}"
         nutanix_username: "{{ username }}"
         nutanix_password: "{{ password }}"
-        validate_certs: false
+        validate_certs: true  # set to false for clusters using a self-signed certificate
         custom_filter:
           model: <node-model>
       register: output

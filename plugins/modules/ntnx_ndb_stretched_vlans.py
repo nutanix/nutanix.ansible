@@ -57,7 +57,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: test-vlan-name
     vlans:
       - "00000000-0000-0000-0000-000000000000"
@@ -69,7 +69,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     stretched_vlan_uuid: "<vlan-uuid>"
     vlans:
       - "00000000-0000-0000-0000-000000000000"
@@ -81,7 +81,7 @@ EXAMPLES = r"""
     nutanix_host: "<pc_ip>"
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     stretched_vlan_uuid: "<vlan-uuid>"
   register: result

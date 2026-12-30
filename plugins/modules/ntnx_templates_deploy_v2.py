@@ -849,7 +849,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "{{ template_ext_id }}"
     version_id: "{{version_ext_id}}"
     cluster_reference: "{{cluster.uuid}}"
@@ -859,7 +859,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "{{ template_ext_id }}"
     version_id: "{{version_ext_id}}"
     cluster_reference: "{{cluster.uuid}}"
@@ -875,7 +875,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "{{ template_ext_id }}"
     version_id: "{{ version_ext_id }}"
     cluster_reference: "{{ cluster.uuid }}"
@@ -919,7 +919,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "0005b6b1-0b3b-4b3b-8b3b-0b3b4b3b4b3b"
     cluster_reference: "f005b6b1-0b3b-4b3b-8b3b-0b3b4b3b4b3b"
     override_vms_config:

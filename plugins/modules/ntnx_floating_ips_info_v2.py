@@ -51,14 +51,14 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
 
 - name: Get floating_ips using ext_id
   nutanix.ncp.ntnx_floating_ips_info_v2:
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "33dba56c-f123-4ec6-8b38-901e1cf716c2"
 """
 RETURN = r"""

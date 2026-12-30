@@ -74,7 +74,7 @@ EXAMPLES = r"""
     nutanix_host: "10.2.1.0"
     nutanix_username: "username"
     nutanix_password: "password"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "1ca2963d-77b6-453a-ae23-2c19e7a954a3"
     cluster_ext_id: "00062aa9-1234-1122-3333-ac1f6b6f97e2"
     restore_time: "2025-01-23T14:30:00-07:00"

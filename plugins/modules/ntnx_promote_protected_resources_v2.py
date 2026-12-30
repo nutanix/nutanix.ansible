@@ -93,7 +93,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ secondary_site_pc_ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "1ca2963d-77b6-453a-ae23-2c19e7a954a3"
   register: result
   ignore_errors: true
@@ -103,7 +103,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ primary_site_pc_ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: "1ca2963d-77b6-453a-ae23-2c19e7a954a3"
   register: result
   ignore_errors: true

@@ -43,7 +43,7 @@ EXAMPLES = r"""
     nutanix_host: "<pc_ip>"
     nutanix_username: "<pc_username>"
     nutanix_password: "<pc_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     policy_ext_id: "e8347a03-28a0-4eaa-9f43-64fd74cdee9e"
   register: result
   ignore_errors: true
@@ -53,7 +53,7 @@ EXAMPLES = r"""
     nutanix_host: "<pc_ip>"
     nutanix_username: "<pc_username>"
     nutanix_password: "<pc_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     policy_ext_id: "e8347a03-28a0-4eaa-9f43-64fd74cdee9e"
     filter: "type eq Microseg.Config.RuleType'INTRA_GROUP'"
   register: result
@@ -64,7 +64,7 @@ EXAMPLES = r"""
     nutanix_host: "<pc_ip>"
     nutanix_username: "<pc_username>"
     nutanix_password: "<pc_password>"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     policy_ext_id: "e8347a03-28a0-4eaa-9f43-64fd74cdee9e"
     limit: 1
   register: result

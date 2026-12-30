@@ -108,7 +108,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: test-vlan-name
     vlan_type: DHCP
     cluster:
@@ -120,7 +120,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     name: test-vlan-name
     vlan_type: Static
     cluster:
@@ -144,7 +144,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vlan_uuid: "<vlan-uuid>"
     vlan_type: DHCP
   register: result
@@ -154,7 +154,7 @@ EXAMPLES = r"""
     nutanix_host: <pc_ip>
     nutanix_username: <user>
     nutanix_password: <pass>
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: absent
     vlan_uuid: "<vlan-uuid>"
   register: result

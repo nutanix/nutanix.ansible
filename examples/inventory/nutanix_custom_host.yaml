@@ -3,7 +3,7 @@ plugin: nutanix.ncp.ntnx_prism_vm_inventory
 nutanix_hostname: <pc_ip>
 nutanix_username: <username>
 nutanix_password: <password>
-validate_certs: false
+validate_certs: true  # set to false for clusters using a self-signed certificate
 data: { offset: 0, length: 1000 }
 fetch_all_vms: true
 custom_ansible_host:

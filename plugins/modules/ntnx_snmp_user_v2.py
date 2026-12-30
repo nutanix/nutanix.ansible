@@ -76,7 +76,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     cluster_ext_id: "{{ cluster_ext_id }}"
     username: "my_snmp_user"
     auth_type: SHA
@@ -89,7 +89,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     cluster_ext_id: "{{ cluster_ext_id }}"
     ext_id: "{{ snmp_user_ext_id }}"
     username: "my_snmp_user"
@@ -103,7 +103,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     cluster_ext_id: "{{ cluster_ext_id }}"
     ext_id: "{{ snmp_user_ext_id }}"
   register: result

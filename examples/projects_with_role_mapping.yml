@@ -6,7 +6,7 @@
       nutanix_host: <pc-ip>
       nutanix_username: <username>
       nutanix_password: <password>
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   tasks:
     - name: Create a project with role mappings
       nutanix.ncp.ntnx_projects:

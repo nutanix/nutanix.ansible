@@ -361,7 +361,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       vm_ext_id: "97634446-ac09-41c8-8298-71608c6d5ac9"
       backing_info:
           is_connected: true
@@ -379,7 +379,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       vm_ext_id: "97634446-ac09-41c8-8298-71608c6d5ac9"
       backing_info:
           is_connected: true
@@ -399,7 +399,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       vm_ext_id: "97634446-ac09-41c8-8298-71608c6d5ac9"
       ext_id: "40a5ac91-83f6-5d35-8ae0-d8f013779377"
       network_info:
@@ -411,7 +411,7 @@ EXAMPLES = r"""
       nutanix_host: "<pc-ip>"
       nutanix_username: "<username>"
       nutanix_password: "<password>"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       state: "absent"
       vm_ext_id: "97634446-ac09-41c8-8298-71608c6d5ac9"
       ext_id: "40a5ac91-83f6-5d35-8ae0-d8f013779377"

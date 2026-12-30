@@ -955,7 +955,7 @@ EXAMPLES = r"""
           - manual_mode:
               current_cvm_vlan_tag: xx
               cvm_gb_ram: 50
-              ipmi_password: "password"
+              ipmi_password: "<ipmi_password>"
               ipmi_ip: "10.xx.xx.xx"
               cvm_ip: "10.xx.xx.xx"
               hypervisor: "kvm"
@@ -965,7 +965,7 @@ EXAMPLES = r"""
           # dos based node
           - discovery_mode:
               cvm_gb_ram: 50
-              ipmi_password: "password"
+              ipmi_password: "<ipmi_password>"
               node_serial: "node_serial"
               discovery_override:
                 hypervisor_hostname: "superman-2"
@@ -975,7 +975,7 @@ EXAMPLES = r"""
           # aos based node
           - discovery_mode:
               cvm_gb_ram: 50
-              ipmi_password: "password"
+              ipmi_password: "<ipmi_password>"
               node_serial: "node_serial"
               discovery_override:
                 hypervisor_hostname: "superman-3"

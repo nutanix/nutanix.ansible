@@ -56,7 +56,7 @@ EXAMPLES = r"""
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
     volume_group_ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1653
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
 
 - name: Fetch information about all Disks of VG using page and limits
   nutanix.ncp.ntnx_volume_groups_disks_info_v2:
@@ -66,14 +66,14 @@ EXAMPLES = r"""
     volume_group_ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1653
     page: 1
     limit: 50
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
 
 - name: Fetch information about a specific VG Disk
   nutanix.ncp.ntnx_volume_groups_disks_info_v2:
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1654
     volume_group_ext_id: 530567f3-abda-4913-b5d0-0ab6758ec1653
 """

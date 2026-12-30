@@ -53,7 +53,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     route_table_ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
   register: result
 
@@ -62,7 +62,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     ext_id: 5d4f9c3b-7ea1-4a92-bfae-9d3e7c2a1b45
     route_table_ext_id: 82b71a8c-2d9f-4f7c-ae65-2b4c2c3e3fbd
   register: result
@@ -73,7 +73,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     route_table_ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
     filter: name eq 'route_name'
   register: result
@@ -83,7 +83,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     route_table_ext_id: "13a6657d-fa96-49e3-7307-87e93a1fec3d"
     limit: 1
   register: result

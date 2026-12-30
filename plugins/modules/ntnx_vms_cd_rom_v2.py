@@ -178,7 +178,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vm_ext_id: "521ab899-2398-4a23-62cb-8cd5e46ee5d2"
     disk_address:
       bus_type: "IDE"
@@ -189,7 +189,7 @@ EXAMPLES = r"""
     nutanix_host: "{{ ip }}"
     nutanix_username: "{{ username }}"
     nutanix_password: "{{ password }}"
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     vm_ext_id: "98b9dc89-be08-3c56-b554-692b8b676fd6"
     ext_id: "e1651169-f9df-4785-bdff-7a94b1cf04e0"
     state: absent

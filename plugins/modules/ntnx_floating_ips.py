@@ -77,7 +77,7 @@ author:
 EXAMPLES = r"""
 - name: create Floating IP with External Subnet Name
   ntnx_floating_ips:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"
@@ -87,7 +87,7 @@ EXAMPLES = r"""
 
 - name: create Floating IP with vpc Name with external subnet uuid
   ntnx_floating_ips:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"
@@ -100,7 +100,7 @@ EXAMPLES = r"""
 
 - name: create Floating IP with External Subnet with vm
   ntnx_floating_ips:
-    validate_certs: false
+    validate_certs: true  # set to false for clusters using a self-signed certificate
     state: present
     nutanix_host: "{{ IP }}"
     nutanix_username: "{{ username }}"

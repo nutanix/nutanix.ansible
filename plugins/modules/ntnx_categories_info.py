@@ -40,7 +40,7 @@ EXAMPLES = r"""
       nutanix_host: "{{ ip }}"
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
   register: result
   ignore_errors: true
 
@@ -49,7 +49,7 @@ EXAMPLES = r"""
       nutanix_host: "{{ ip }}"
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       filter:
           name: "{{category_name}}"
   register: result
@@ -59,7 +59,7 @@ EXAMPLES = r"""
       nutanix_host: "{{ ip }}"
       nutanix_username: "{{ username }}"
       nutanix_password: "{{ password }}"
-      validate_certs: false
+      validate_certs: true  # set to false for clusters using a self-signed certificate
       name: "{{category_name}}"
   register: result
 """
