@@ -1,0 +1,109 @@
+---
+- name: Start Nutanix Files data replication jobs info tests
+  ansible.builtin.debug:
+    msg: Start Nutanix Files data replication jobs info tests
+
+- name: List all data replication jobs
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all data replication jobs status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.total_available_results is defined
+    fail_msg: List all data replication jobs failed
+    success_msg: List all data replication jobs passed
+
+- name: Set replication job ext_id from the first listed job
+  ansible.builtin.set_fact:
+    replication_job_ext_id: "{{ result.response[0].ext_id }}"
+    replication_job_policy_ext_id: >-
+      {{ result.response[0].policy_ext_id | default('') }}
+  when: result.response | length > 0
+
+- name: Get a specific data replication job using ext_id
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+    ext_id: "{{ replication_job_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: replication_job_ext_id is defined
+
+- name: Get a specific data replication job using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == replication_job_ext_id
+      - result.response.ext_id == replication_job_ext_id
+    fail_msg: Get a specific data replication job using ext_id failed
+    success_msg: Get a specific data replication job using ext_id passed
+  when: replication_job_ext_id is defined
+
+- name: List data replication jobs with limit
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+
+- name: List data replication jobs with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length <= 1
+    fail_msg: List data replication jobs with limit failed
+    success_msg: List data replication jobs with limit passed
+
+- name: List data replication jobs with filter
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+    filter: "policyExtId eq '{{ replication_job_policy_ext_id }}'"
+  register: result
+  ignore_errors: true
+  when:
+    - replication_job_policy_ext_id is defined
+    - replication_job_policy_ext_id | length > 0
+
+- name: List data replication jobs with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+    fail_msg: List data replication jobs with filter failed
+    success_msg: List data replication jobs with filter passed
+  when:
+    - replication_job_policy_ext_id is defined
+    - replication_job_policy_ext_id | length > 0
+
+- name: List all data replication jobs using fetch_all
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all data replication jobs using fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: List all data replication jobs using fetch_all failed
+    success_msg: List all data replication jobs using fetch_all passed
+
+- name: Get a data replication job with a non-existent ext_id (negative)
+  nutanix.ncp.ntnx_replication_jobs_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get a data replication job with a non-existent ext_id status (negative)
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+    fail_msg: Negative test for non-existent ext_id failed
+    success_msg: Negative test for non-existent ext_id passed
