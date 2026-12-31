@@ -1,0 +1,66 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Get a file server using ext_id
+# 2. List all file servers
+# 3. List file servers with filter
+# 4. List file servers with limit
+# 5. List all file servers with fetch_all
+
+- name: File servers info playbook. Get and list file servers.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+
+    - name: Get file server using ext_id
+      nutanix.ncp.ntnx_file_servers_info_v2:
+        ext_id: "{{ file_server_ext_id }}"
+      register: result
+
+    - name: Print file server details
+      ansible.builtin.debug:
+        msg: "{{ result }}"
+
+    - name: List all file servers
+      nutanix.ncp.ntnx_file_servers_info_v2:
+      register: result
+
+    - name: Print all file servers
+      ansible.builtin.debug:
+        msg: "{{ result }}"
+
+    - name: List file servers with filter
+      nutanix.ncp.ntnx_file_servers_info_v2:
+        filter: "name eq 'file_server_name'"
+      register: result
+
+    - name: Print filtered file servers
+      ansible.builtin.debug:
+        msg: "{{ result }}"
+
+    - name: List file servers with limit
+      nutanix.ncp.ntnx_file_servers_info_v2:
+        limit: 1
+      register: result
+
+    - name: Print limited file servers
+      ansible.builtin.debug:
+        msg: "{{ result }}"
+
+    - name: List all file servers with fetch_all
+      nutanix.ncp.ntnx_file_servers_info_v2:
+        fetch_all: true
+      register: result
+
+    - name: Print all fetched file servers
+      ansible.builtin.debug:
+        msg: "{{ result }}"

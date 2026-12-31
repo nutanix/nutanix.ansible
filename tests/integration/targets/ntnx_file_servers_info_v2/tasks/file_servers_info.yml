@@ -1,0 +1,132 @@
+---
+- name: Start ntnx_file_servers_info_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_file_servers_info_v2 tests
+
+#############################################################
+# List all file servers
+#############################################################
+
+- name: List all file servers
+  nutanix.ncp.ntnx_file_servers_info_v2:
+  register: result
+  ignore_errors: true
+
+- name: List all file servers status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.total_available_results is defined
+    fail_msg: Unable to list all file servers
+    success_msg: List all file servers passed
+
+- name: Set file server facts for further tests when at least one exists
+  ansible.builtin.set_fact:
+    test_file_server_ext_id: "{{ result.response[0].ext_id }}"
+    test_file_server_name: "{{ result.response[0].name }}"
+  when: result.response | length > 0
+
+#############################################################
+# Get file server by ext_id (only when one exists)
+#############################################################
+
+- name: Get file server using ext_id
+  nutanix.ncp.ntnx_file_servers_info_v2:
+    ext_id: "{{ test_file_server_ext_id }}"
+  register: result
+  ignore_errors: true
+  when: test_file_server_ext_id is defined
+
+- name: Get file server using ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.ext_id == test_file_server_ext_id
+      - result.response.ext_id == test_file_server_ext_id
+      - result.response.name == test_file_server_name
+    fail_msg: Unable to get file server using ext_id
+    success_msg: Get file server using ext_id passed
+  when: test_file_server_ext_id is defined
+
+#############################################################
+# List file servers with limit
+#############################################################
+
+- name: List file servers with limit
+  nutanix.ncp.ntnx_file_servers_info_v2:
+    limit: 1
+  register: result
+  ignore_errors: true
+  when: test_file_server_ext_id is defined
+
+- name: List file servers with limit status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length == 1
+    fail_msg: Unable to list file servers with limit
+    success_msg: List file servers with limit passed
+  when: test_file_server_ext_id is defined
+
+#############################################################
+# List file servers with filter
+#############################################################
+
+- name: List file servers with filter
+  nutanix.ncp.ntnx_file_servers_info_v2:
+    filter: "name eq '{{ test_file_server_name }}'"
+  register: result
+  ignore_errors: true
+  when: test_file_server_ext_id is defined
+
+- name: List file servers with filter status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response | length > 0
+      - result.response[0].name == test_file_server_name
+    fail_msg: Unable to list file servers with filter
+    success_msg: List file servers with filter passed
+  when: test_file_server_ext_id is defined
+
+#############################################################
+# List all file servers with fetch_all
+#############################################################
+
+- name: List all file servers with fetch_all
+  nutanix.ncp.ntnx_file_servers_info_v2:
+    fetch_all: true
+  register: result
+  ignore_errors: true
+
+- name: List all file servers with fetch_all status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - (result.response | length) == (result.total_available_results | int)
+    fail_msg: Unable to list all file servers with fetch_all
+    success_msg: List all file servers with fetch_all passed
+
+#############################################################
+# Negative: get file server with non-existent ext_id
+#############################################################
+
+- name: Get file server with non-existent ext_id
+  nutanix.ncp.ntnx_file_servers_info_v2:
+    ext_id: "00000000-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Get file server with non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == true
+    fail_msg: Get file server with non-existent ext_id did not fail as expected
+    success_msg: Get file server with non-existent ext_id failed as expected
