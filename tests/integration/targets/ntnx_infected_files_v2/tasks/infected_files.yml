@@ -1,0 +1,184 @@
+---
+- name: Start ntnx_infected_files_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_infected_files_v2 tests
+
+- name: Set facts for infected files tests
+  ansible.builtin.set_fact:
+    file_server_ext_id: "{{ infected_files_file_server_ext_id | default('') }}"
+    todelete: []
+
+#####################################################################
+# Fix infected file - check mode (inline dummy values)
+#####################################################################
+
+- name: Fix infected file with check mode enabled
+  nutanix.ncp.ntnx_fix_infected_file_v2:
+    file_server_ext_id: "be78c879-2fb7-4d66-af3e-8dd5d3c6fe7b"
+    ext_id: "f69265ce-6a66-422f-a903-d8fc28727823"
+    action: QUARANTINE
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Fix infected file with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.action == "QUARANTINE"
+    fail_msg: Fix infected file with check mode enabled failed
+    success_msg: Fix infected file with check mode enabled passed
+
+#####################################################################
+# Delete infected file - check mode (inline dummy values)
+#####################################################################
+
+- name: Delete infected file with check mode enabled
+  nutanix.ncp.ntnx_infected_files_v2:
+    state: absent
+    file_server_ext_id: "be78c879-2fb7-4d66-af3e-8dd5d3c6fe7b"
+    ext_id: "f69265ce-6a66-422f-a903-d8fc28727823"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Delete infected file with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Infected file with ext_id:f69265ce-6a66-422f-a903-d8fc28727823 will be deleted."
+    fail_msg: Delete infected file with check mode enabled failed
+    success_msg: Delete infected file with check mode enabled passed
+
+#####################################################################
+# Negative tests - no live data required
+#####################################################################
+
+- name: Fix infected file with invalid action (negative)
+  nutanix.ncp.ntnx_fix_infected_file_v2:
+    file_server_ext_id: "be78c879-2fb7-4d66-af3e-8dd5d3c6fe7b"
+    ext_id: "f69265ce-6a66-422f-a903-d8fc28727823"
+    action: INVALID_ACTION
+  register: result
+  ignore_errors: true
+
+- name: Fix infected file with invalid action status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Fix infected file with invalid action should have failed
+    success_msg: Fix infected file with invalid action failed as expected
+
+- name: Fix infected file with missing required action (negative)
+  nutanix.ncp.ntnx_fix_infected_file_v2:
+    file_server_ext_id: "be78c879-2fb7-4d66-af3e-8dd5d3c6fe7b"
+    ext_id: "f69265ce-6a66-422f-a903-d8fc28727823"
+  register: result
+  ignore_errors: true
+
+- name: Fix infected file with missing required action status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Fix infected file with missing action should have failed
+    success_msg: Fix infected file with missing action failed as expected
+
+- name: List infected files without file_server_ext_id (negative)
+  nutanix.ncp.ntnx_infected_files_info_v2:
+    filter: "isQuarantined eq true"
+  register: result
+  ignore_errors: true
+
+- name: List infected files without file_server_ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: List infected files without file_server_ext_id should have failed
+    success_msg: List infected files without file_server_ext_id failed as expected
+
+#####################################################################
+# Info coverage against a live file server (when provided)
+# Requires infected_files_file_server_ext_id to be set in vars.
+#####################################################################
+
+- name: Infected files info coverage against a live file server
+  when: file_server_ext_id | length > 0
+  block:
+    - name: List all infected files on the file server
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: all_infected_files
+      ignore_errors: true
+
+    - name: List all infected files status
+      ansible.builtin.assert:
+        that:
+          - all_infected_files.changed == false
+          - all_infected_files.failed == false
+          - all_infected_files.total_available_results is defined
+        fail_msg: List all infected files failed
+        success_msg: List all infected files passed
+
+    - name: List infected files with limit
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: limited_infected_files
+      ignore_errors: true
+
+    - name: List infected files with limit status
+      ansible.builtin.assert:
+        that:
+          - limited_infected_files.failed == false
+          - limited_infected_files.response | length <= 1
+        fail_msg: List infected files with limit failed
+        success_msg: List infected files with limit passed
+
+    - name: List infected files with filter
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "isQuarantined eq true"
+      register: filtered_infected_files
+      ignore_errors: true
+
+    - name: List infected files with filter status
+      ansible.builtin.assert:
+        that:
+          - filtered_infected_files.failed == false
+        fail_msg: List infected files with filter failed
+        success_msg: List infected files with filter passed
+
+    - name: List all infected files with fetch_all
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: fetched_infected_files
+      ignore_errors: true
+
+    - name: List all infected files with fetch_all status
+      ansible.builtin.assert:
+        that:
+          - fetched_infected_files.failed == false
+          - (fetched_infected_files.response | length) == (fetched_infected_files.total_available_results | int)
+        fail_msg: List all infected files with fetch_all failed
+        success_msg: List all infected files with fetch_all passed
+
+    - name: Get infected file using ext_id
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ all_infected_files.response[0].ext_id }}"
+      register: single_infected_file
+      when: all_infected_files.response | length > 0
+      ignore_errors: true
+
+    - name: Get infected file using ext_id status
+      ansible.builtin.assert:
+        that:
+          - single_infected_file.failed == false
+          - single_infected_file.response.ext_id == all_infected_files.response[0].ext_id
+        fail_msg: Get infected file using ext_id failed
+        success_msg: Get infected file using ext_id passed
+      when: all_infected_files.response | length > 0
