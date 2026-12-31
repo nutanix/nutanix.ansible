@@ -1,0 +1,60 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Get a file server recommendation using ext_id
+# 2. List all file server recommendations
+# 3. List file server recommendations with a filter
+# 4. List file server recommendations with a limit
+# 5. List all file server recommendations using fetch_all
+# 6. Delete a file server recommendation
+
+- name: File server Recommendations playbook. Fetch and delete recommendations.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+        recommendation_ext_id: "<recommendation_ext_id>"
+
+    - name: Get a file server recommendation using ext_id
+      nutanix.ncp.ntnx_file_server_recommendations_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ recommendation_ext_id }}"
+      register: recommendation_info
+
+    - name: List all file server recommendations
+      nutanix.ncp.ntnx_file_server_recommendations_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: recommendations_list
+
+    - name: List file server recommendations with a filter
+      nutanix.ncp.ntnx_file_server_recommendations_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "recommendationType eq Files.Config.RecommendationType'SCALE_UP'"
+      register: recommendations_filtered
+
+    - name: List file server recommendations with a limit
+      nutanix.ncp.ntnx_file_server_recommendations_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: recommendations_limited
+
+    - name: List all file server recommendations using fetch_all
+      nutanix.ncp.ntnx_file_server_recommendations_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: recommendations_all
+
+    - name: Delete a file server recommendation
+      nutanix.ncp.ntnx_file_server_recommendation_v2:
+        state: absent
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ recommendation_ext_id }}"
+      register: recommendation_deleted

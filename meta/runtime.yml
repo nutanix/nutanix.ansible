@@ -607,3 +607,5 @@ action_groups:
     - ntnx_locations_info_v2
     - ntnx_security_summary_v2
     - ntnx_credential_v2
+    - ntnx_file_server_recommendation_v2
+    - ntnx_file_server_recommendations_info_v2
