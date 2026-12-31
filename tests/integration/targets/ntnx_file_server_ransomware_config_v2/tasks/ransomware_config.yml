@@ -3,9 +3,9 @@
   ansible.builtin.debug:
     msg: Start ntnx_file_server_ransomware_config_v2 tests
 
-- name: Generate random names
+- name: Generate random suffix
   ansible.builtin.set_fact:
-    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=6) | first }}"
+    random_name: "ansible{{ 999999 | random }}"
 
 - name: Set file extensions facts
   ansible.builtin.set_fact:
@@ -66,6 +66,7 @@
   nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
     file_server_ext_id: "83083083-0000-0000-0000-000000000000"
     ext_id: "6c183559-3228-4741-a373-0efbc0daa547"
+    read_timeout: 30000
   register: result
   ignore_errors: true
 
