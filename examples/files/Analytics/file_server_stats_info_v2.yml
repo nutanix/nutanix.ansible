@@ -1,0 +1,113 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Fetch file server statistics
+# 2. Fetch antivirus server statistics
+# 3. Fetch mount target statistics using ext_id
+# 4. List all mount targets statistics of a file server
+# 5. List mount targets statistics with a filter
+# 6. List mount targets statistics with a limit
+# 7. List all mount targets statistics using fetch_all
+
+- name: Nutanix Files analytics statistics playbook.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+        mount_target_ext_id: "<mount_target_ext_id>"
+        antivirus_server_ext_id: "<antivirus_server_ext_id>"
+        start_time: "2025-05-04T10:30:10.000+00:00"
+        end_time: "2025-05-04T11:30:10.000+00:00"
+
+    - name: Fetch file server statistics
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_file_server_stats: true
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+        sampling_interval: 300
+        stat_type: "AVG"
+      register: file_server_stats
+
+    - name: Print file server statistics
+      ansible.builtin.debug:
+        msg: "{{ file_server_stats }}"
+
+    - name: Fetch antivirus server statistics
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        antivirus_server_ext_id: "{{ antivirus_server_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+      register: antivirus_server_stats
+
+    - name: Print antivirus server statistics
+      ansible.builtin.debug:
+        msg: "{{ antivirus_server_stats }}"
+
+    - name: Fetch mount target statistics using ext_id
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ mount_target_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+      register: mount_target_stats
+
+    - name: Print mount target statistics
+      ansible.builtin.debug:
+        msg: "{{ mount_target_stats }}"
+
+    - name: List all mount targets statistics of a file server
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+      register: all_mount_target_stats
+
+    - name: Print all mount targets statistics
+      ansible.builtin.debug:
+        msg: "{{ all_mount_target_stats }}"
+
+    - name: List mount targets statistics with a filter
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+        filter: "extId eq '{{ mount_target_ext_id }}'"
+      register: filtered_mount_target_stats
+
+    - name: Print filtered mount targets statistics
+      ansible.builtin.debug:
+        msg: "{{ filtered_mount_target_stats }}"
+
+    - name: List mount targets statistics with a limit
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+        limit: 1
+      register: limited_mount_target_stats
+
+    - name: Print limited mount targets statistics
+      ansible.builtin.debug:
+        msg: "{{ limited_mount_target_stats }}"
+
+    - name: List all mount targets statistics using fetch_all
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ start_time }}"
+        end_time: "{{ end_time }}"
+        fetch_all: true
+      register: fetch_all_mount_target_stats
+
+    - name: Print all fetched mount targets statistics
+      ansible.builtin.debug:
+        msg: "{{ fetch_all_mount_target_stats }}"
