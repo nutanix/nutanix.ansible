@@ -1,0 +1,97 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create a partner server for a file server
+# 2. Update the partner server
+# 3. Get the partner server using ext_id
+# 4. List all partner servers of the file server
+# 5. List partner servers with a filter
+# 6. List partner servers with a limit
+# 7. List all partner servers with fetch_all
+# 8. Delete the partner server
+
+- name: Partner servers CRUD playbook. Create, update, read and delete partner servers.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+
+    - name: Create a notification partner server
+      nutanix.ncp.ntnx_files_partner_servers_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        name: "partner_server_ansible"
+        description: "Partner server created by Ansible"
+        vendor_name: "kafka"
+        partner_type: "NOTIFICATION"
+        vendor_properties:
+          address:
+            ipv4:
+              value: "10.5.119.71"
+          port: 29092
+          server_type: "PRIMARY"
+          custom_properties:
+            - name: "kafkatopic"
+              value: "1P1R"
+      register: created
+
+    - name: Update the partner server
+      nutanix.ncp.ntnx_files_partner_servers_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ created.ext_id }}"
+        name: "partner_server_ansible_updated"
+        description: "Partner server updated by Ansible"
+        vendor_name: "kafka"
+        partner_type: "NOTIFICATION"
+        vendor_properties:
+          address:
+            ipv4:
+              value: "10.5.119.72"
+          port: 39092
+          server_type: "PRIMARY"
+      register: updated
+
+    - name: Get the partner server using ext_id
+      nutanix.ncp.ntnx_files_partner_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: List all partner servers of the file server
+      nutanix.ncp.ntnx_files_partner_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: list_all
+
+    - name: List partner servers with filter
+      nutanix.ncp.ntnx_files_partner_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "name eq 'partner_server_ansible_updated'"
+      register: list_filter
+
+    - name: List partner servers with limit
+      nutanix.ncp.ntnx_files_partner_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: list_limit
+
+    - name: List all partner servers with fetch_all
+      nutanix.ncp.ntnx_files_partner_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: list_fetch_all
+
+    - name: Delete the partner server
+      nutanix.ncp.ntnx_files_partner_servers_v2:
+        state: absent
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted
