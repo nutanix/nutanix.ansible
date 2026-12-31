@@ -1,0 +1,194 @@
+---
+- name: Start ntnx_file_server_stats_info_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_file_server_stats_info_v2 tests
+
+- name: Set stats time window facts
+  ansible.builtin.set_fact:
+    stats_start_time: "2025-05-04T10:30:10.000+00:00"
+    stats_end_time: "2025-05-04T11:30:10.000+00:00"
+
+################################################################################
+# Negative tests (do not require an existing file server)
+################################################################################
+
+- name: Missing required start_time and end_time  # noqa: args[module]
+  nutanix.ncp.ntnx_file_server_stats_info_v2:
+    file_server_ext_id: "6f3b6f3b-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Missing required start_time and end_time status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - "'start_time' in result.msg"
+      - "'end_time' in result.msg"
+    fail_msg: Missing required parameters negative test failed
+    success_msg: Missing required parameters negative test passed
+
+- name: Fetch mount target statistics with a non existent file server
+  nutanix.ncp.ntnx_file_server_stats_info_v2:
+    file_server_ext_id: "6f3b6f3b-0000-0000-0000-000000000000"
+    ext_id: "9c1e537d-0000-0000-0000-000000000000"
+    start_time: "{{ stats_start_time }}"
+    end_time: "{{ stats_end_time }}"
+  register: result
+  ignore_errors: true
+
+- name: Fetch mount target statistics with a non existent file server status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: Non existent file server negative test failed
+    success_msg: Non existent file server negative test passed
+
+################################################################################
+# Positive tests (require a file server ext_id provided via prepare_env vars)
+################################################################################
+
+- name: Run stats scenarios against an existing file server
+  when: file_server_ext_id is defined and file_server_ext_id | length > 0
+  block:
+    - name: List all mount targets statistics of a file server
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ stats_start_time }}"
+        end_time: "{{ stats_end_time }}"
+      register: list_result
+      ignore_errors: true
+
+    - name: List all mount targets statistics status
+      ansible.builtin.assert:
+        that:
+          - list_result.failed == false
+          - list_result.changed == false
+          - list_result.response is defined
+          - list_result.file_server_ext_id == file_server_ext_id
+        fail_msg: List all mount targets statistics failed
+        success_msg: List all mount targets statistics passed
+
+    - name: Set first mount target ext_id fact
+      ansible.builtin.set_fact:
+        discovered_mount_target_ext_id: "{{ list_result.response[0].ext_id }}"
+      when:
+        - list_result.response is defined
+        - list_result.response | length > 0
+        - list_result.response[0].ext_id is defined
+
+    - name: List mount targets statistics with a limit
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ stats_start_time }}"
+        end_time: "{{ stats_end_time }}"
+        limit: 1
+      register: limit_result
+      ignore_errors: true
+
+    - name: List mount targets statistics with a limit status
+      ansible.builtin.assert:
+        that:
+          - limit_result.failed == false
+          - limit_result.changed == false
+          - limit_result.response | length <= 1
+        fail_msg: List mount targets statistics with a limit failed
+        success_msg: List mount targets statistics with a limit passed
+
+    - name: List mount targets statistics using fetch_all
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        start_time: "{{ stats_start_time }}"
+        end_time: "{{ stats_end_time }}"
+        fetch_all: true
+      register: fetch_all_result
+      ignore_errors: true
+
+    - name: List mount targets statistics using fetch_all status
+      ansible.builtin.assert:
+        that:
+          - fetch_all_result.failed == false
+          - fetch_all_result.changed == false
+          - (fetch_all_result.response | length) == (fetch_all_result.total_available_results | int)
+        fail_msg: List mount targets statistics using fetch_all failed
+        success_msg: List mount targets statistics using fetch_all passed
+
+    - name: Run mount target get-by-ext_id and filter scenarios
+      when: discovered_mount_target_ext_id is defined
+      block:
+        - name: Fetch mount target statistics using ext_id
+          nutanix.ncp.ntnx_file_server_stats_info_v2:
+            file_server_ext_id: "{{ file_server_ext_id }}"
+            ext_id: "{{ discovered_mount_target_ext_id }}"
+            start_time: "{{ stats_start_time }}"
+            end_time: "{{ stats_end_time }}"
+          register: get_result
+          ignore_errors: true
+
+        - name: Fetch mount target statistics using ext_id status
+          ansible.builtin.assert:
+            that:
+              - get_result.failed == false
+              - get_result.changed == false
+              - get_result.ext_id == discovered_mount_target_ext_id
+              - get_result.response.ext_id == discovered_mount_target_ext_id
+            fail_msg: Fetch mount target statistics using ext_id failed
+            success_msg: Fetch mount target statistics using ext_id passed
+
+        - name: List mount targets statistics with a filter
+          nutanix.ncp.ntnx_file_server_stats_info_v2:
+            file_server_ext_id: "{{ file_server_ext_id }}"
+            start_time: "{{ stats_start_time }}"
+            end_time: "{{ stats_end_time }}"
+            filter: "extId eq '{{ discovered_mount_target_ext_id }}'"
+          register: filter_result
+          ignore_errors: true
+
+        - name: List mount targets statistics with a filter status
+          ansible.builtin.assert:
+            that:
+              - filter_result.failed == false
+              - filter_result.changed == false
+              - filter_result.response | length == 1
+              - filter_result.response[0].ext_id == discovered_mount_target_ext_id
+            fail_msg: List mount targets statistics with a filter failed
+            success_msg: List mount targets statistics with a filter passed
+
+    - name: Fetch file server statistics
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_file_server_stats: true
+        start_time: "{{ stats_start_time }}"
+        end_time: "{{ stats_end_time }}"
+      register: fs_result
+      ignore_errors: true
+
+    - name: Fetch file server statistics status
+      ansible.builtin.assert:
+        that:
+          - fs_result.failed == false
+          - fs_result.changed == false
+          - fs_result.response is defined
+          - fs_result.file_server_ext_id == file_server_ext_id
+        fail_msg: Fetch file server statistics failed
+        success_msg: Fetch file server statistics passed
+
+    - name: Fetch antivirus server statistics
+      nutanix.ncp.ntnx_file_server_stats_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        antivirus_server_ext_id: "{{ antivirus_server_ext_id }}"
+        start_time: "{{ stats_start_time }}"
+        end_time: "{{ stats_end_time }}"
+      register: av_result
+      ignore_errors: true
+      when: antivirus_server_ext_id is defined and antivirus_server_ext_id | length > 0
+
+    - name: Fetch antivirus server statistics status
+      ansible.builtin.assert:
+        that:
+          - av_result.failed == false
+          - av_result.changed == false
+          - av_result.ext_id == antivirus_server_ext_id
+        fail_msg: Fetch antivirus server statistics failed
+        success_msg: Fetch antivirus server statistics passed
+      when: antivirus_server_ext_id is defined and antivirus_server_ext_id | length > 0
