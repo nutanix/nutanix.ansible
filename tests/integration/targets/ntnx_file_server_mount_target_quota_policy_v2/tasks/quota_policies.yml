@@ -1,0 +1,354 @@
+---
+- name: Start ntnx_file_server_mount_target_quota_policy_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_file_server_mount_target_quota_policy_v2 integration tests
+
+# Quota policies require an existing file server and a mount target (share).
+# These cannot be provisioned by this collection, so the test target reads
+# their external IDs from variables and skips the live scenarios when they
+# are not available in the environment.
+- name: Check for quota policy prerequisites
+  ansible.builtin.set_fact:
+    quota_prereqs_available: >-
+      {{ (quota_policy_file_server_ext_id is defined and quota_policy_file_server_ext_id | length > 0)
+         and (quota_policy_mount_target_ext_id is defined and quota_policy_mount_target_ext_id | length > 0) }}
+
+- name: Skip tests when prerequisites are missing
+  ansible.builtin.debug:
+    msg: >-
+      Skipping live quota policy tests because quota_policy_file_server_ext_id
+      and/or quota_policy_mount_target_ext_id are not defined.
+  when: not (quota_prereqs_available | bool)
+
+- name: Run quota policy scenarios
+  when: quota_prereqs_available | bool
+  block:
+    - name: Generate random names
+      ansible.builtin.set_fact:
+        random_name: "{{ query('community.general.random_string', upper=false, numbers=false, special=false)[0] }}"
+
+    - name: Set prerequisite facts
+      ansible.builtin.set_fact:
+        file_server_ext_id: "{{ quota_policy_file_server_ext_id }}"
+        mount_target_ext_id: "{{ quota_policy_mount_target_ext_id }}"
+        principal_name: "ansible-{{ random_name }}"
+        todelete: []
+
+    - name: Create quota policy with check mode enabled
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "domain\\dummyuser"
+        size_in_bytes: 1073741824
+        enforcement_type: SOFT
+        is_notification_enabled: true
+        is_alert_notification_enabled: true
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Create quota policy with check mode enabled status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response.size_in_bytes == 1073741824
+          - result.response.enforcement_type == "SOFT"
+          - result.response.type == "USER_LEVEL"
+          - result.response.principal_type == "USER"
+        fail_msg: Create quota policy with check mode enabled failed
+        success_msg: Create quota policy with check mode enabled passed
+
+    - name: Create a quota policy
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "{{ principal_name }}"
+        size_in_bytes: 1073741824
+        enforcement_type: SOFT
+        is_notification_enabled: true
+        is_ad_user_notification_enabled: false
+        is_alert_notification_enabled: true
+        notification_recipients:
+          - john.doe@example.com
+      register: result
+      ignore_errors: true
+
+    - name: Create quota policy status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == true
+          - result.failed == false
+          - result.ext_id is defined
+          - result.response.size_in_bytes == 1073741824
+          - result.response.enforcement_type == "SOFT"
+          - result.response.type == "USER_LEVEL"
+          - result.response.principal_type == "USER"
+        fail_msg: Create quota policy failed
+        success_msg: Create quota policy passed
+
+    - name: Set quota policy ext_id to delete
+      ansible.builtin.set_fact:
+        quota_policy_ext_id: "{{ result.ext_id }}"
+        todelete: "{{ todelete + [result.ext_id] }}"
+
+    - name: Update quota policy with check mode enabled
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        ext_id: "{{ quota_policy_ext_id }}"
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "{{ principal_name }}"
+        size_in_bytes: 2147483648
+        enforcement_type: HARD
+        is_notification_enabled: true
+        is_ad_user_notification_enabled: true
+        is_alert_notification_enabled: true
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Update quota policy with check mode enabled status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response.size_in_bytes == 2147483648
+          - result.response.enforcement_type == "HARD"
+        fail_msg: Update quota policy with check mode enabled failed
+        success_msg: Update quota policy with check mode enabled passed
+
+    - name: Update the quota policy
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        ext_id: "{{ quota_policy_ext_id }}"
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "{{ principal_name }}"
+        size_in_bytes: 2147483648
+        enforcement_type: HARD
+        is_notification_enabled: true
+        is_ad_user_notification_enabled: true
+        is_alert_notification_enabled: true
+        notification_recipients:
+          - john.doe@example.com
+          - jane.doe@example.com
+      register: result
+      ignore_errors: true
+
+    - name: Update quota policy status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == true
+          - result.failed == false
+          - result.response.size_in_bytes == 2147483648
+          - result.response.enforcement_type == "HARD"
+        fail_msg: Update quota policy failed
+        success_msg: Update quota policy passed
+
+    - name: Test idempotency by updating quota policy with same values
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        ext_id: "{{ quota_policy_ext_id }}"
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "{{ principal_name }}"
+        size_in_bytes: 2147483648
+        enforcement_type: HARD
+        is_notification_enabled: true
+        is_ad_user_notification_enabled: true
+        is_alert_notification_enabled: true
+        notification_recipients:
+          - john.doe@example.com
+          - jane.doe@example.com
+      register: result
+      ignore_errors: true
+
+    - name: Idempotency check status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.msg == "Nothing to change."
+        fail_msg: Idempotency check failed
+        success_msg: Idempotency check passed
+
+    - name: Get quota policy using ext_id
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        ext_id: "{{ quota_policy_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Get quota policy using ext_id status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.ext_id == quota_policy_ext_id
+          - result.response.ext_id == quota_policy_ext_id
+          - result.response.enforcement_type == "HARD"
+        fail_msg: Get quota policy using ext_id failed
+        success_msg: Get quota policy using ext_id passed
+
+    - name: List quota policies for the mount target
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List quota policies for the mount target status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+        fail_msg: List quota policies for the mount target failed
+        success_msg: List quota policies for the mount target passed
+
+    - name: List all quota policies for the file server
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List all quota policies for the file server status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+        fail_msg: List all quota policies for the file server failed
+        success_msg: List all quota policies for the file server passed
+
+    - name: List quota policies with limit
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List quota policies with limit status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response | length == 1
+        fail_msg: List quota policies with limit failed
+        success_msg: List quota policies with limit passed
+
+    - name: List quota policies with filter
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "principalName eq '{{ principal_name }}'"
+      register: result
+      ignore_errors: true
+
+    - name: List quota policies with filter status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+          - result.response[0].principal_name == principal_name
+        fail_msg: List quota policies with filter failed
+        success_msg: List quota policies with filter passed
+
+    - name: List all quota policies using fetch_all
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policies_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: List all quota policies using fetch_all status
+      ansible.builtin.assert:
+        that:
+          - result.response is defined
+          - result.changed == false
+          - result.failed == false
+          - (result.response | length) == (result.total_available_results | int)
+        fail_msg: List all quota policies using fetch_all failed
+        success_msg: List all quota policies using fetch_all passed
+
+    - name: Negative - create quota policy with missing required size_in_bytes  # noqa: args[module]
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+        enforcement_type: SOFT
+        type: USER_LEVEL
+        principal_type: USER
+        principal_name: "domain\\baduser"
+      register: result
+      ignore_errors: true
+
+    - name: Negative create status
+      ansible.builtin.assert:
+        that:
+          - result.failed == true
+        fail_msg: Negative create (missing size_in_bytes) did not fail as expected
+        success_msg: Negative create (missing size_in_bytes) passed
+
+    - name: Delete quota policy with check mode enabled
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: absent
+        ext_id: "{{ quota_policy_ext_id }}"
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Delete quota policy with check mode enabled status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.msg == "Quota policy with ext_id:{{ quota_policy_ext_id }} will be deleted."
+        fail_msg: Delete quota policy with check mode enabled failed
+        success_msg: Delete quota policy with check mode enabled passed
+
+    - name: Delete the quota policy
+      nutanix.ncp.ntnx_file_server_mount_target_quota_policy_v2:
+        state: absent
+        ext_id: "{{ quota_policy_ext_id }}"
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        mount_target_ext_id: "{{ mount_target_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Delete quota policy status
+      ansible.builtin.assert:
+        that:
+          - result.changed == true
+          - result.failed == false
+        fail_msg: Delete quota policy failed
+        success_msg: Delete quota policy passed
+
+    - name: Reset todelete
+      ansible.builtin.set_fact:
+        todelete: []
