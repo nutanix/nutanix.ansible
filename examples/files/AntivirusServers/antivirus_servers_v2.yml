@@ -1,0 +1,89 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Create an antivirus server on a file server
+# 2. Update the antivirus server
+# 3. Get the antivirus server using ext_id
+# 4. List all antivirus servers of the file server
+# 5. List antivirus servers with filter
+# 6. List antivirus servers with limit
+# 7. List all antivirus servers with fetch_all
+# 8. Test the antivirus server connection
+# 9. Delete the antivirus server
+
+- name: Antivirus server CRUD, action and info playbook
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+
+    - name: Create antivirus server
+      nutanix.ncp.ntnx_fileserver_antivirus_server_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        description: "Antivirus server created by Ansible"
+        address:
+          ipv4:
+            value: "10.1.1.10"
+        port: 1344
+        partner_service_name: "icap-service"
+      register: created
+
+    - name: Update antivirus server
+      nutanix.ncp.ntnx_fileserver_antivirus_server_v2:
+        state: present
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ created.ext_id }}"
+        description: "Antivirus server updated by Ansible"
+        partner_service_name: "icap-service-updated"
+      register: updated
+
+    - name: Get the antivirus server using ext_id
+      nutanix.ncp.ntnx_fileserver_antivirus_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ updated.ext_id }}"
+      register: info
+
+    - name: List all antivirus servers of the file server
+      nutanix.ncp.ntnx_fileserver_antivirus_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: info_all
+
+    - name: List antivirus servers with filter
+      nutanix.ncp.ntnx_fileserver_antivirus_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "partnerServiceName eq 'icap-service-updated'"
+      register: info_filter
+
+    - name: List antivirus servers with limit
+      nutanix.ncp.ntnx_fileserver_antivirus_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: info_limit
+
+    - name: List all antivirus servers with fetch_all
+      nutanix.ncp.ntnx_fileserver_antivirus_servers_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: info_fetch_all
+
+    - name: Test the antivirus server connection
+      nutanix.ncp.ntnx_fileserver_antivirus_server_test_connection_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ updated.ext_id }}"
+      register: test_connection
+
+    - name: Delete the antivirus server
+      nutanix.ncp.ntnx_fileserver_antivirus_server_v2:
+        state: absent
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ updated.ext_id }}"
+      register: deleted

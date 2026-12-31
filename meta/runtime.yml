@@ -607,3 +607,6 @@ action_groups:
     - ntnx_locations_info_v2
     - ntnx_security_summary_v2
     - ntnx_credential_v2
+    - ntnx_fileserver_antivirus_server_v2
+    - ntnx_fileserver_antivirus_server_test_connection_v2
+    - ntnx_fileserver_antivirus_servers_info_v2
