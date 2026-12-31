@@ -1,0 +1,260 @@
+---
+- name: Start ntnx_file_server_ransomware_config_v2 tests
+  ansible.builtin.debug:
+    msg: Start ntnx_file_server_ransomware_config_v2 tests
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=6) | first }}"
+
+- name: Set file extensions facts
+  ansible.builtin.set_fact:
+    create_extensions:
+      - "*.{{ random_name }}"
+      - "?.db"
+    update_extensions:
+      - "*.{{ random_name }}"
+      - "*.locked"
+
+############################################################
+# Negative and check-mode scenarios (do not need a live file server)
+############################################################
+
+- name: Create ransomware config with check mode enabled
+  nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+    state: present
+    file_server_ext_id: "83083083-0000-0000-0000-000000000000"
+    file_extensions:
+      - "*.txt"
+      - "?.db"
+    excluded_mount_target_ext_ids:
+      - "e227f6af-136c-4d08-8d27-f263c8a92c81"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Create ransomware config with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.response is defined
+      - result.changed == false
+      - result.failed == false
+      - result.response.file_extensions == ["*.txt", "?.db"]
+      - result.response.excluded_mount_target_ext_ids == ["e227f6af-136c-4d08-8d27-f263c8a92c81"]
+    fail_msg: Create ransomware config with check mode enabled failed
+    success_msg: Create ransomware config with check mode enabled passed
+
+- name: Delete ransomware config with check mode enabled
+  nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+    state: absent
+    file_server_ext_id: "83083083-0000-0000-0000-000000000000"
+    ext_id: "6c183559-3228-4741-a373-0efbc0daa547"
+  register: result
+  check_mode: true
+  ignore_errors: true
+
+- name: Delete ransomware config with check mode enabled status
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.msg == "Ransomware config with ext_id:6c183559-3228-4741-a373-0efbc0daa547 will be deleted."
+    fail_msg: Delete ransomware config with check mode enabled failed
+    success_msg: Delete ransomware config with check mode enabled passed
+
+- name: Get ransomware config with a non-existent ext_id (negative)
+  nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+    file_server_ext_id: "83083083-0000-0000-0000-000000000000"
+    ext_id: "6c183559-3228-4741-a373-0efbc0daa547"
+  register: result
+  ignore_errors: true
+
+- name: Get ransomware config with a non-existent ext_id status
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+    fail_msg: Get ransomware config with a non-existent ext_id should have failed
+    success_msg: Get ransomware config with a non-existent ext_id failed as expected
+
+############################################################
+# Live CRUD + info scenarios (require an existing file server)
+############################################################
+
+- name: Live CRUD and info scenarios for ransomware config
+  when: ransomware_file_server_ext_id is defined and ransomware_file_server_ext_id | length > 0
+  block:
+    - name: Create ransomware config (live)
+      nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+        state: present
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        file_extensions: "{{ create_extensions }}"
+      register: created
+      ignore_errors: true
+
+    - name: Create ransomware config (live) status
+      ansible.builtin.assert:
+        that:
+          - created.changed == true
+          - created.failed == false
+          - created.ext_id is defined
+          - created.response.file_extensions == create_extensions
+        fail_msg: Create ransomware config (live) failed
+        success_msg: Create ransomware config (live) passed
+
+    - name: Set ext_id fact
+      ansible.builtin.set_fact:
+        ransomware_config_ext_id: "{{ created.ext_id }}"
+
+    - name: Update ransomware config with check mode enabled
+      nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+        state: present
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        ext_id: "{{ ransomware_config_ext_id }}"
+        file_extensions: "{{ update_extensions }}"
+      register: result
+      check_mode: true
+      ignore_errors: true
+
+    - name: Update ransomware config with check mode enabled status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response.file_extensions == update_extensions
+        fail_msg: Update ransomware config with check mode enabled failed
+        success_msg: Update ransomware config with check mode enabled passed
+
+    - name: Update ransomware config (live)
+      nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+        state: present
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        ext_id: "{{ ransomware_config_ext_id }}"
+        file_extensions: "{{ update_extensions }}"
+      register: updated
+      ignore_errors: true
+
+    - name: Update ransomware config (live) status
+      ansible.builtin.assert:
+        that:
+          - updated.changed == true
+          - updated.failed == false
+          - updated.response.file_extensions == update_extensions
+        fail_msg: Update ransomware config (live) failed
+        success_msg: Update ransomware config (live) passed
+
+    - name: Test idempotency by updating ransomware config with same values
+      nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+        state: present
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        ext_id: "{{ ransomware_config_ext_id }}"
+        file_extensions: "{{ update_extensions }}"
+      register: result
+      ignore_errors: true
+
+    - name: Idempotency check status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.msg == "Nothing to change."
+        fail_msg: Idempotency check failed
+        success_msg: Idempotency check passed
+
+    - name: Get ransomware config using ext_id
+      nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        ext_id: "{{ ransomware_config_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Get ransomware config using ext_id status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.ext_id == ransomware_config_ext_id
+          - result.response.ext_id == ransomware_config_ext_id
+          - result.response.file_extensions == update_extensions
+        fail_msg: Get ransomware config using ext_id failed
+        success_msg: Get ransomware config using ext_id passed
+
+    - name: List all ransomware configs
+      nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: List all ransomware configs status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+          - result.total_available_results is defined
+        fail_msg: List all ransomware configs failed
+        success_msg: List all ransomware configs passed
+
+    - name: List ransomware configs with limit
+      nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: List ransomware configs with limit status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response | length == 1
+        fail_msg: List ransomware configs with limit failed
+        success_msg: List ransomware configs with limit passed
+
+    - name: List ransomware configs with filter
+      nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        filter: "fileExtensions/any(a:a eq '*.locked')"
+      register: result
+      ignore_errors: true
+
+    - name: List ransomware configs with filter status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+        fail_msg: List ransomware configs with filter failed
+        success_msg: List ransomware configs with filter passed
+
+    - name: List all ransomware configs with fetch_all
+      nutanix.ncp.ntnx_file_server_ransomware_configs_info_v2:
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: List all ransomware configs with fetch_all status
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - (result.response | length) == (result.total_available_results | int)
+        fail_msg: List all ransomware configs with fetch_all failed
+        success_msg: List all ransomware configs with fetch_all passed
+
+    - name: Delete ransomware config (live)
+      nutanix.ncp.ntnx_file_server_ransomware_config_v2:
+        state: absent
+        file_server_ext_id: "{{ ransomware_file_server_ext_id }}"
+        ext_id: "{{ ransomware_config_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Delete ransomware config (live) status
+      ansible.builtin.assert:
+        that:
+          - result.changed == true
+          - result.failed == false
+          - result.response.status == "SUCCEEDED"
+        fail_msg: Delete ransomware config (live) failed
+        success_msg: Delete ransomware config (live) passed

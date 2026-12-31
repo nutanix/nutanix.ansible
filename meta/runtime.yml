@@ -607,3 +607,5 @@ action_groups:
     - ntnx_locations_info_v2
     - ntnx_security_summary_v2
     - ntnx_credential_v2
+    - ntnx_file_server_ransomware_config_v2
+    - ntnx_file_server_ransomware_configs_info_v2
