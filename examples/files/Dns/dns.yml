@@ -1,0 +1,82 @@
+---
+# Summary:
+# This playbook will do:
+# 1. List all DNS records of a file server
+# 2. List DNS records of a file server with a filter
+# 3. List DNS records of a file server with a limit
+# 4. List all DNS records of a file server with fetch_all
+# 5. Verify DNS records of a file server on the DNS server
+# 6. Revise (add) DNS records of a file server on the DNS server
+# 7. Revise (remove) DNS records of a file server on the DNS server
+
+- name: File server DNS records playbook. List, verify and revise DNS records.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+        dns_username: "<dns_admin_username>"
+        dns_password: "<dns_admin_password>"
+        preferred_name_server: "<preferred_name_server>"
+
+    - name: List all DNS records of a file server
+      nutanix.ncp.ntnx_fileservers_dns_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: dns_records
+
+    - name: Print DNS records
+      ansible.builtin.debug:
+        msg: "{{ dns_records }}"
+
+    - name: List DNS records of a file server with a filter
+      nutanix.ncp.ntnx_fileservers_dns_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "isVerified eq true"
+      register: dns_records_filtered
+
+    - name: List DNS records of a file server with a limit
+      nutanix.ncp.ntnx_fileservers_dns_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: dns_records_limited
+
+    - name: List all DNS records of a file server with fetch_all
+      nutanix.ncp.ntnx_fileservers_dns_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: dns_records_all
+
+    - name: Verify DNS records of a file server on the DNS server
+      nutanix.ncp.ntnx_fileservers_dns_verify_v2:
+        ext_id: "{{ file_server_ext_id }}"
+        preferred_name_server: "{{ preferred_name_server }}"
+        credential:
+          username: "{{ dns_username }}"
+          password: "{{ dns_password }}"
+      register: verify_result
+
+    - name: Revise (add) DNS records of a file server on the DNS server
+      nutanix.ncp.ntnx_fileservers_dns_v2:
+        ext_id: "{{ file_server_ext_id }}"
+        action: ADD
+        preferred_name_server: "{{ preferred_name_server }}"
+        credential:
+          username: "{{ dns_username }}"
+          password: "{{ dns_password }}"
+      register: add_result
+
+    - name: Revise (remove) DNS records of a file server on the DNS server
+      nutanix.ncp.ntnx_fileservers_dns_v2:
+        ext_id: "{{ file_server_ext_id }}"
+        action: REMOVE
+        credential:
+          username: "{{ dns_username }}"
+          password: "{{ dns_password }}"
+      register: remove_result
