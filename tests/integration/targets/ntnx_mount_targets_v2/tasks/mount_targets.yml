@@ -1,0 +1,363 @@
+---
+- name: Start ntnx_mount_targets_v2 tests
+  ansible.builtin.debug:
+    msg: "Start ntnx_mount_targets_v2 tests"
+
+- name: Generate random names
+  ansible.builtin.set_fact:
+    random_name: "{{ query('community.general.random_string', numbers=false, special=false, length=8)[0] }}"
+
+- name: Set mount target names
+  ansible.builtin.set_fact:
+    mt1: "ansible-mt-{{ random_name }}"
+    mt_clone: "ansible-mt-clone-{{ random_name }}"
+
+- name: Set tracking facts
+  ansible.builtin.set_fact:
+    todelete: []
+
+#############################################################
+# Negative tests that do not require a file server
+#############################################################
+
+- name: Create mount target without name (negative)  # noqa: args[module]
+  nutanix.ncp.ntnx_mount_targets_v2:
+    file_server_ext_id: "83083083-0000-0000-0000-000000000000"
+  register: result
+  ignore_errors: true
+
+- name: Assert create without name failed
+  ansible.builtin.assert:
+    that:
+      - result.failed == true
+      - result.changed == false
+    fail_msg: "Create without name should fail"
+    success_msg: "Create without name failed as expected"
+
+- name: Create mount target with check mode enabled
+  nutanix.ncp.ntnx_mount_targets_v2:
+    state: present
+    file_server_ext_id: "83083083-0000-0000-0000-000000000000"
+    name: "{{ mt1 }}"
+    description: check-mode-mount-target
+    type: GENERAL
+    protocol: NFS
+    max_size_gb: 100
+  register: result
+  ignore_errors: true
+  check_mode: true
+
+- name: Assert create mount target check mode
+  ansible.builtin.assert:
+    that:
+      - result.changed == false
+      - result.failed == false
+      - result.response is defined
+      - result.response.name == mt1
+      - result.response.type == "GENERAL"
+      - result.response.protocol == "NFS"
+      - result.response.max_size_gb == 100
+    fail_msg: "Create mount target check mode failed"
+    success_msg: "Create mount target check mode passed"
+
+#############################################################
+# Live CRUD + info + actions (require a real file server)
+#############################################################
+
+- name: Run live mount target scenarios
+  when: mount_target_file_server_ext_id is defined and mount_target_file_server_ext_id | length > 0
+  block:
+    - name: Create mount target (live)
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        name: "{{ mt1 }}"
+        description: Mount target created by Ansible integration tests
+        type: GENERAL
+        protocol: NFS
+        max_size_gb: 100
+        nfs_properties:
+          squash_type: ROOT_SQUASH
+          access_type: READ_WRITE
+      register: result
+      ignore_errors: true
+
+    - name: Assert create mount target
+      ansible.builtin.assert:
+        that:
+          - result.changed == true
+          - result.failed == false
+          - result.ext_id is defined
+          - result.response.name == mt1
+          - result.response.type == "GENERAL"
+        fail_msg: "Create mount target failed"
+        success_msg: "Create mount target passed"
+
+    - name: Append created mount target to todelete
+      ansible.builtin.set_fact:
+        mt_ext_id: "{{ result.ext_id }}"
+        todelete: "{{ todelete + [result.ext_id] }}"
+
+    - name: Update mount target with check mode enabled
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+        name: "{{ mt1 }}"
+        description: Updated by Ansible in check mode
+        max_size_gb: 200
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Assert update mount target check mode
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response.description == "Updated by Ansible in check mode"
+        fail_msg: "Update mount target check mode failed"
+        success_msg: "Update mount target check mode passed"
+
+    - name: Update mount target (live)
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+        name: "{{ mt1 }}"
+        description: Mount target updated by Ansible integration tests
+        max_size_gb: 200
+      register: result
+      ignore_errors: true
+
+    - name: Assert update mount target
+      ansible.builtin.assert:
+        that:
+          - result.changed == true
+          - result.failed == false
+          - result.response.description == "Mount target updated by Ansible integration tests"
+          - result.response.max_size_gb == 200
+        fail_msg: "Update mount target failed"
+        success_msg: "Update mount target passed"
+
+    - name: Idempotency check by updating with same values
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+        name: "{{ mt1 }}"
+        description: Mount target updated by Ansible integration tests
+        max_size_gb: 200
+      register: result
+      ignore_errors: true
+
+    - name: Assert idempotency
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.msg == "Nothing to change."
+        fail_msg: "Idempotency check failed"
+        success_msg: "Idempotency check passed"
+
+    - name: Get mount target using ext_id
+      nutanix.ncp.ntnx_mount_targets_info_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Assert get mount target by ext_id
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.ext_id == mt_ext_id
+          - result.response.ext_id == mt_ext_id
+          - result.response.name == mt1
+        fail_msg: "Get mount target by ext_id failed"
+        success_msg: "Get mount target by ext_id passed"
+
+    - name: List all mount targets
+      nutanix.ncp.ntnx_mount_targets_info_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Assert list all mount targets
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.response | length > 0
+          - result.total_available_results is defined
+        fail_msg: "List all mount targets failed"
+        success_msg: "List all mount targets passed"
+
+    - name: List mount targets with limit
+      nutanix.ncp.ntnx_mount_targets_info_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        limit: 1
+      register: result
+      ignore_errors: true
+
+    - name: Assert list mount targets with limit
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - result.response | length == 1
+        fail_msg: "List mount targets with limit failed"
+        success_msg: "List mount targets with limit passed"
+
+    - name: List mount targets with filter
+      nutanix.ncp.ntnx_mount_targets_info_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        filter: "name eq '{{ mt1 }}'"
+      register: result
+      ignore_errors: true
+
+    - name: Assert list mount targets with filter
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - result.response | length == 1
+          - result.response[0].name == mt1
+        fail_msg: "List mount targets with filter failed"
+        success_msg: "List mount targets with filter passed"
+
+    - name: List all mount targets with fetch_all
+      nutanix.ncp.ntnx_mount_targets_info_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        fetch_all: true
+      register: result
+      ignore_errors: true
+
+    - name: Assert list mount targets with fetch_all
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - (result.response | length) == (result.total_available_results | int)
+        fail_msg: "List mount targets with fetch_all failed"
+        success_msg: "List mount targets with fetch_all passed"
+
+    - name: Enable WORM legal hold with check mode enabled
+      nutanix.ncp.ntnx_mount_target_worm_legal_hold_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Assert enable WORM legal hold check mode
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - "'will be enabled' in result.msg"
+        fail_msg: "Enable WORM legal hold check mode failed"
+        success_msg: "Enable WORM legal hold check mode passed"
+
+    - name: Enable WORM legal hold (live)
+      nutanix.ncp.ntnx_mount_target_worm_legal_hold_v2:
+        state: present
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Assert enable WORM legal hold
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - result.changed == true
+        fail_msg: "Enable WORM legal hold failed"
+        success_msg: "Enable WORM legal hold passed"
+
+    - name: Disable WORM legal hold (live)
+      nutanix.ncp.ntnx_mount_target_worm_legal_hold_v2:
+        state: absent
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+
+    - name: Assert disable WORM legal hold
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - result.changed == true
+        fail_msg: "Disable WORM legal hold failed"
+        success_msg: "Disable WORM legal hold passed"
+
+    - name: Enable WORM compliance with check mode enabled
+      nutanix.ncp.ntnx_enable_worm_compliance_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Assert enable WORM compliance check mode
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - "'will be enabled' in result.msg"
+        fail_msg: "Enable WORM compliance check mode failed"
+        success_msg: "Enable WORM compliance check mode passed"
+
+    - name: Clone mount target (live)
+      nutanix.ncp.ntnx_clone_mount_target_v2:
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+        name: "{{ mt_clone }}"
+        description: Cloned by Ansible integration tests
+      register: result
+      ignore_errors: true
+
+    - name: Assert clone mount target
+      ansible.builtin.assert:
+        that:
+          - result.failed == false
+          - result.changed == true
+        fail_msg: "Clone mount target failed"
+        success_msg: "Clone mount target passed"
+
+    - name: Append cloned mount target to todelete
+      ansible.builtin.set_fact:
+        todelete: "{{ todelete + [result.ext_id] }}"
+      when: result.ext_id is defined and result.ext_id | length > 0
+
+    - name: Delete mount target with check mode enabled
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: absent
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ mt_ext_id }}"
+      register: result
+      ignore_errors: true
+      check_mode: true
+
+    - name: Assert delete mount target check mode
+      ansible.builtin.assert:
+        that:
+          - result.changed == false
+          - result.failed == false
+          - result.msg == "Mount target with ext_id:{{ mt_ext_id }} will be deleted."
+        fail_msg: "Delete mount target check mode failed"
+        success_msg: "Delete mount target check mode passed"
+
+  always:
+    - name: Delete created mount targets
+      nutanix.ncp.ntnx_mount_targets_v2:
+        state: absent
+        file_server_ext_id: "{{ mount_target_file_server_ext_id }}"
+        ext_id: "{{ item }}"
+      loop: "{{ todelete }}"
+      register: result
+      ignore_errors: true
+      when: mount_target_file_server_ext_id is defined and mount_target_file_server_ext_id | length > 0
+
+    - name: Reset todelete
+      ansible.builtin.set_fact:
+        todelete: []
