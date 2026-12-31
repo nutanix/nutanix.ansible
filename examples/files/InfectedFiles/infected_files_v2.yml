@@ -1,0 +1,68 @@
+---
+# Summary:
+# This playbook will do:
+# 1. Perform a security action (fix) on an infected file
+# 2. Get the infected file using ext_id
+# 3. List all infected files on the file server
+# 4. List infected files with filter
+# 5. List infected files with limit
+# 6. List all infected files with fetch_all
+# 7. Delete the infected file
+
+- name: InfectedFiles playbook. Fix, read, list and delete infected files.
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/nutanix.ncp.ntnx:
+      nutanix_host: <pc_ip>
+      nutanix_username: <user>
+      nutanix_password: <pass>
+      validate_certs: false
+  tasks:
+    - name: Set variables
+      ansible.builtin.set_fact:
+        file_server_ext_id: "<file_server_ext_id>"
+        infected_file_ext_id: "<infected_file_ext_id>"
+
+    - name: Quarantine an infected file
+      nutanix.ncp.ntnx_fix_infected_file_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ infected_file_ext_id }}"
+        action: QUARANTINE
+      register: fixed
+
+    - name: Get the infected file using ext_id
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ infected_file_ext_id }}"
+      register: info
+
+    - name: List all infected files on the file server
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+      register: all_infected_files
+
+    - name: List infected files with filter
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        filter: "isQuarantined eq true"
+      register: filtered_infected_files
+
+    - name: List infected files with limit
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        limit: 1
+      register: limited_infected_files
+
+    - name: List all infected files with fetch_all
+      nutanix.ncp.ntnx_infected_files_info_v2:
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        fetch_all: true
+      register: fetched_infected_files
+
+    - name: Delete the infected file
+      nutanix.ncp.ntnx_infected_files_v2:
+        state: absent
+        file_server_ext_id: "{{ file_server_ext_id }}"
+        ext_id: "{{ infected_file_ext_id }}"
+      register: deleted
