@@ -607,3 +607,6 @@ action_groups:
     - ntnx_locations_info_v2
     - ntnx_security_summary_v2
     - ntnx_credential_v2
+    - ntnx_fileservers_dns_v2
+    - ntnx_fileservers_dns_verify_v2
+    - ntnx_fileservers_dns_info_v2
